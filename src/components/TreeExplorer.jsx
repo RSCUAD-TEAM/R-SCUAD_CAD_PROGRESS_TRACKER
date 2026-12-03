@@ -1,7 +1,7 @@
 import React, { useCallback } from 'react';
 import {
   Folder, Box, FileCode, ChevronRight, ChevronDown,
-  Sliders, ExternalLink
+  Sliders, ExternalLink, Download, Loader2
 } from 'lucide-react';
 import { validateNaming } from '../utils/namingValidator';
 import StatusBadge from './StatusBadge';
@@ -96,7 +96,7 @@ export function TreeNodeView({ node, quickSearch, variantFilter, expanded, selec
   );
 }
 
-export function InspectorPanel({ node, yearDesigns, isArchived, ghConfig, isDark, ui, onAddHere, onEdit, onAutoFix, onJumpLineage }) {
+export function InspectorPanel({ node, yearDesigns, isArchived, ghConfig, isDark, ui, onAddHere, onEdit, onAutoFix, onJumpLineage, downloadingKey, onDownloadCad, onDownloadZip }) {
   if (!node) return null;
   const exact = yearDesigns.filter(d => d.folderPath === node.id).sort((a, b) => new Date(b.date) - new Date(a.date));
   const sub = exact.length ? exact : yearDesigns.filter(d => d.folderPath.startsWith(`${node.id}/`)).slice(0, 5);
@@ -158,6 +158,15 @@ export function InspectorPanel({ node, yearDesigns, isArchived, ghConfig, isDark
               <ExternalLink size={11} /> Buka di GitHub
             </a>
           )}
+          <button
+            onClick={onDownloadZip}
+            disabled={downloadingKey === 'zip'}
+            className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded-[4px] border disabled:opacity-55 ${ui.btn}`}
+            title="Unduh seluruh struktur folder repository sebagai .ZIP"
+          >
+            {downloadingKey === 'zip' ? <Loader2 size={11} className="animate-spin" /> : <Download size={11} />}
+            <span>{downloadingKey === 'zip' ? 'Mengunduh...' : 'Unduh Repo (.ZIP)'}</span>
+          </button>
         </div>
 
         <div className={`text-[11px] font-semibold mb-2 ${ui.textSec}`}>Revisi Tercatat ({sub.length})</div>
@@ -184,6 +193,34 @@ export function InspectorPanel({ node, yearDesigns, isArchived, ghConfig, isDark
                     {d.hasDxf && <span className={`px-1.5 py-0.5 rounded-[2px] border font-mono text-[10px] ${ui.subtle} ${ui.border}`}>.DXF</span>}
                   </div>
                   <div className="flex items-center gap-1.5 flex-wrap">
+                    <button
+                      onClick={() => onDownloadCad(d, null)}
+                      disabled={downloadingKey === `${d.id}:CAD`}
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-[4px] border disabled:opacity-55 ${ui.btnPrimary}`}
+                    >
+                      {downloadingKey === `${d.id}:CAD` ? <Loader2 size={11} className="animate-spin" /> : <Download size={11} />}
+                      <span>Unduh CAD</span>
+                    </button>
+                    {d.hasStep && (
+                      <button
+                        onClick={() => onDownloadCad(d, '.STEP')}
+                        disabled={downloadingKey === `${d.id}:.STEP`}
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono font-semibold rounded-[4px] border disabled:opacity-55 ${ui.btn}`}
+                      >
+                        {downloadingKey === `${d.id}:.STEP` ? <Loader2 size={11} className="animate-spin" /> : <Download size={11} />}
+                        <span>Unduh .STEP</span>
+                      </button>
+                    )}
+                    {d.hasDxf && (
+                      <button
+                        onClick={() => onDownloadCad(d, '.DXF')}
+                        disabled={downloadingKey === `${d.id}:.DXF`}
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono font-semibold rounded-[4px] border disabled:opacity-55 ${ui.btn}`}
+                      >
+                        {downloadingKey === `${d.id}:.DXF` ? <Loader2 size={11} className="animate-spin" /> : <Download size={11} />}
+                        <span>Unduh .DXF</span>
+                      </button>
+                    )}
                     <button onClick={() => onJumpLineage(d.family)} className={`px-2 py-0.5 text-[11px] font-semibold rounded-[4px] border ${ui.btn}`}>Lihat Alur Versi</button>
                     {!isArchived && !v.valid && (
                       <button onClick={() => onAutoFix(d.id)} className={`px-2 py-0.5 text-[11px] font-semibold rounded-[4px] border ${ui.btnPrimary}`}>Perbaiki Otomatis</button>

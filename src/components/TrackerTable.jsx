@@ -1,8 +1,9 @@
 import React, { useMemo } from 'react';
+import { Download, Loader2 } from 'lucide-react';
 import { validateNaming } from '../utils/namingValidator';
 import StatusBadge from './StatusBadge';
 
-export default function TrackerTableView({ yearDesigns, variantFilter, fltAssembly, fltType, fltStatus, fltDesigner, quickSearch, isArchived, isDark, ui, onContinue, onEdit, onDelete, onJumpLineage }) {
+export default function TrackerTableView({ yearDesigns, variantFilter, fltAssembly, fltType, fltStatus, fltDesigner, quickSearch, isArchived, isDark, ui, onContinue, onEdit, onDelete, onJumpLineage, downloadingKey, onDownloadCad }) {
   const byId = useMemo(() => {
     const m = {};
     yearDesigns.forEach(d => { m[d.id] = d; });
@@ -76,6 +77,15 @@ export default function TrackerTableView({ yearDesigns, variantFilter, fltAssemb
                   {d.hasStep ? 'STEP ' : ''}{d.hasDxf ? 'DXF' : ''}{!d.hasStep && !d.hasDxf ? '—' : ''}
                 </td>
                 <td className="px-2.5 py-2 text-right whitespace-nowrap space-x-1">
+                  <button
+                    onClick={() => onDownloadCad(d, null)}
+                    disabled={downloadingKey === `${d.id}:CAD`}
+                    title={`Unduh ${d.fileName}`}
+                    aria-label={`Unduh ${d.fileName}`}
+                    className={`inline-flex items-center justify-center p-1 rounded-[4px] border align-middle disabled:opacity-55 ${ui.btn}`}
+                  >
+                    {downloadingKey === `${d.id}:CAD` ? <Loader2 size={12} className="animate-spin" /> : <Download size={12} />}
+                  </button>
                   {!isArchived ? (
                     <>
                       <button onClick={() => onContinue(d)} className={`px-2 py-0.5 text-[11px] font-semibold rounded-[4px] border ${ui.btn}`}>+ Lanjutkan</button>

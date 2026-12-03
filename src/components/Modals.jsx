@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { X, Lock, GitBranch } from 'lucide-react';
+import { X, Lock, GitBranch, Download, Loader2 } from 'lucide-react';
 import { validateNaming, computeAutoFix } from '../utils/namingValidator';
 import { LOCKED_REPO } from '../data/seed2026';
 
@@ -205,6 +205,8 @@ export function GithubSyncModal({
   ghScanRepo,
   ghPullData,
   ghPushData,
+  downloadingKey,
+  onDownloadZip,
   pushToast,
   ui,
   onClose
@@ -262,6 +264,14 @@ export function GithubSyncModal({
         <button onClick={ghScanRepo} className={`px-2.5 py-1.5 text-[12px] font-semibold rounded-[4px] border ${ui.btn}`}>1. Scan Struktur Folder</button>
         <button onClick={ghPullData} className={`px-2.5 py-1.5 text-[12px] font-semibold rounded-[4px] border ${ui.btn}`}>2. Pull Data JSON</button>
         <button onClick={ghPushData} className={`px-2.5 py-1.5 text-[12px] font-semibold rounded-[4px] border ${ui.btnPrimary}`}>3. Push ke GitHub</button>
+        <button
+          onClick={onDownloadZip}
+          disabled={downloadingKey === 'zip'}
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold rounded-[4px] border disabled:opacity-55 ${ui.btn}`}
+        >
+          {downloadingKey === 'zip' ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />}
+          <span>{downloadingKey === 'zip' ? 'Mengunduh ZIP...' : 'Unduh Repo (.ZIP)'}</span>
+        </button>
       </div>
       <div>
         <div className="flex items-center justify-between mb-1">

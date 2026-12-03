@@ -74,6 +74,7 @@ export default function App() {
     return { ...LOCKED_REPO, token: '' };
   });
   const [ghSyncStatus, setGhSyncStatus] = useState('idle');
+  const [downloadingKey, setDownloadingKey] = useState(null);
   const autoPulledRef = useRef(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [checkingSavedToken, setCheckingSavedToken] = useState(() => !!(ghConfig.token && ghConfig.token.trim()));
@@ -578,6 +579,126 @@ export default function App() {
     }
   };
 
+  const downloadCadFileFromGithub = async (design, overrideExt = null) => {
+    const token = (ghConfig.token || '').trim();
+    if (!token) {
+      pushToast('Login dengan GitHub PAT terlebih dahulu untuk mengunduh file dari repo private.', 'error');
+      return;
+    }
+
+    const rawFolder = (design.folderPath || '').replace(/^\/+|\/+$/g, '');
+    const endsWithCad = /\.(SLDASM|SLDPRT)$/i.test(rawFolder);
+    let targetFileName = (design.fileName || '').trim();
+
+    if (overrideExt) {
+      targetFileName = /\.(SLDPRT|SLDASM)$/i.test(targetFileName)
+        ? targetFileName.replace(/\.(SLDPRT|SLDASM)$/i, overrideExt)
+        : `${targetFileName}${overrideExt}`;
+    }
+
+    let targetPath;
+    if (endsWithCad && !overrideExt) {
+      targetPath = rawFolder;
+      targetFileName = rawFolder.split('/').pop() || targetFileName;
+    } else if (endsWithCad && overrideExt) {
+      const parentDir = rawFolder.split('/').slice(0, -1).join('/');
+      targetPath = parentDir ? `${parentDir}/${targetFileName}` : targetFileName;
+    } else {
+      targetPath = rawFolder ? `${rawFolder}/${targetFileName}` : targetFileName;
+    }
+
+    const encodedPath = targetPath.split('/').map(encodeURIComponent).join('/');
+    const key = `${design.id}:${overrideExt || 'CAD'}`;
+    setDownloadingKey(key);
+    addGhLog(`GET /repos/${LOCKED_REPO.owner}/${LOCKED_REPO.repo}/contents/${targetPath} (raw)`);
+
+    try {
+      const res = await fetch(
+        `https://api.github.com/repos/${LOCKED_REPO.owner}/${LOCKED_REPO.repo}/contents/${encodedPath}?ref=${encodeURIComponent(LOCKED_REPO.branch)}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: 'application/vnd.github.raw'
+          }
+        }
+      );
+
+      if (res.status === 404) {
+        pushToast(`File "${targetFileName}" belum di-push ke "${targetPath}" di GitHub.`, 'error');
+        addGhLog(`Unduh gagal (HTTP 404): ${targetPath} belum ada di repo.`, 'err');
+        return;
+      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+      const blob = await res.blob();
+      if (blob.size < 256) {
+        const headText = await blob.text();
+        if (headText.startsWith('version https://git-lfs.github.com/spec/v1')) {
+          pushToast(`File "${targetFileName}" disimpan via Git LFS — silakan pull melalui GitHub Desktop.`, 'info');
+          addGhLog(`Git LFS pointer terdeteksi untuk ${targetPath}.`, 'muted');
+          return;
+        }
+      }
+
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = targetFileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      addGhLog(`Unduh sukses: ${targetPath}`, 'ok');
+      pushToast(`File "${targetFileName}" berhasil diunduh.`, 'success');
+    } catch (err) {
+      addGhLog(`Gagal unduh ${targetPath}: ${err.message}`, 'err');
+      pushToast(`Gagal mengunduh "${targetFileName}": ${err.message}`, 'error');
+    } finally {
+      setDownloadingKey(null);
+    }
+  };
+
+  const downloadRepoZipFromGithub = async () => {
+    const token = (ghConfig.token || '').trim();
+    if (!token) {
+      pushToast('Login dengan GitHub PAT terlebih dahulu untuk mengunduh file dari repo private.', 'error');
+      return;
+    }
+
+    const zipName = `${LOCKED_REPO.repo}_${LOCKED_REPO.branch}.zip`;
+    setDownloadingKey('zip');
+    addGhLog(`GET /repos/${LOCKED_REPO.owner}/${LOCKED_REPO.repo}/zipball/${LOCKED_REPO.branch}`);
+
+    try {
+      const res = await fetch(
+        `https://api.github.com/repos/${LOCKED_REPO.owner}/${LOCKED_REPO.repo}/zipball/${encodeURIComponent(LOCKED_REPO.branch)}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
+      );
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = zipName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      addGhLog(`Unduh ZIP sukses: ${zipName}`, 'ok');
+      pushToast(`Repository "${zipName}" berhasil diunduh.`, 'success');
+    } catch (err) {
+      addGhLog(`Gagal unduh ZIP: ${err.message}`, 'err');
+      pushToast(`Gagal mengunduh ZIP repository: ${err.message}`, 'error');
+    } finally {
+      setDownloadingKey(null);
+    }
+  };
+
   // Clipboard & JSON I/O
   const copyText = (txt, msg) => {
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -1012,6 +1133,9 @@ export default function App() {
                     onEdit={(editId) => setDesignModal({ open: true, editId, preset: {} })}
                     onAutoFix={openAutoFix}
                     onJumpLineage={(fam) => { setSelectedLineageFamily(fam); setActiveSubTab('lineage'); }}
+                    downloadingKey={downloadingKey}
+                    onDownloadCad={downloadCadFileFromGithub}
+                    onDownloadZip={downloadRepoZipFromGithub}
                   />
                 </div>
               </div>
@@ -1075,6 +1199,8 @@ export default function App() {
                   onEdit={(editId) => setDesignModal({ open: true, editId, preset: {} })}
                   onDelete={handleDeleteDesign}
                   onJumpLineage={(fam) => { setSelectedLineageFamily(fam); setActiveSubTab('lineage'); }}
+                  downloadingKey={downloadingKey}
+                  onDownloadCad={downloadCadFileFromGithub}
                 />
               </div>
             )}
@@ -1168,6 +1294,8 @@ export default function App() {
           ghScanRepo={ghScanRepo}
           ghPullData={ghPullData}
           ghPushData={ghPushData}
+          downloadingKey={downloadingKey}
+          onDownloadZip={downloadRepoZipFromGithub}
           pushToast={pushToast}
           ui={ui}
           onClose={() => setGithubModalOpen(false)}
