@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef, useState, useCallback, useEffect } from 'react';
 import { Edit3, Trash2 } from 'lucide-react';
 import { validateNaming } from '../utils/namingValidator';
 import StatusBadge from './StatusBadge';
