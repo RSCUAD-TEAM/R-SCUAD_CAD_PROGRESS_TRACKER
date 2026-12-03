@@ -51,9 +51,22 @@ export function DesignFormModal({ editDesign, preset, activeYear, flatNodes, nod
     };
   });
 
+  const normalizeFileName = (rawName, fileType) => {
+    const trimmed = (rawName || '').trim();
+    if (!trimmed) return '';
+    const ext = fileType === 'SLDASM' ? '.SLDASM' : '.SLDPRT';
+    const stem = trimmed.replace(/\.(SLDPRT|SLDASM)$/i, '');
+    return `${stem}${ext}`;
+  };
+
+  const normalizedFileName = useMemo(
+    () => normalizeFileName(form.fileName, form.fileType),
+    [form.fileName, form.fileType]
+  );
+
   const val = useMemo(
-    () => validateNaming(form.fileName, form.fileType, form.folderPath, form.isCommercial),
-    [form.fileName, form.fileType, form.folderPath, form.isCommercial]
+    () => validateNaming(normalizedFileName, form.fileType, form.folderPath, form.isCommercial),
+    [normalizedFileName, form.fileType, form.folderPath, form.isCommercial]
   );
 
   const parentOptions = useMemo(() => {
@@ -71,7 +84,7 @@ export function DesignFormModal({ editDesign, preset, activeYear, flatNodes, nod
       assembly: node ? node.assembly : 'ROOT',
       versionFolder: form.versionFolder.trim().toUpperCase(),
       family: form.family.trim().toUpperCase().replace(/\s+/g, '_'),
-      fileName: form.fileName.trim(),
+      fileName: normalizeFileName(form.fileName, form.fileType),
       parentId: form.parentId || null,
       notes: form.notes.trim()
     });
@@ -87,11 +100,34 @@ export function DesignFormModal({ editDesign, preset, activeYear, flatNodes, nod
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
             <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Nama File (Tanpa _V) *</label>
-            <input required value={form.fileName} onChange={(e) => setForm({ ...form, fileName: e.target.value })} placeholder="L_LOWER_ARM.SLDPRT" className={`w-full px-2.5 py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`} />
+            <div className="relative flex items-center">
+              <input
+                required
+                value={form.fileName}
+                onChange={(e) => setForm({ ...form, fileName: e.target.value })}
+                placeholder={form.fileType === 'SLDASM' ? 'L_LEG_ASSEMBLY' : 'L_LOWER_ARM'}
+                className={`w-full pl-2.5 pr-16 py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`}
+              />
+              {!/\.(SLDPRT|SLDASM)$/i.test(form.fileName.trim()) && (
+                <span className={`absolute right-2 font-mono text-[10.5px] font-semibold pointer-events-none ${ui.textMuted}`}>
+                  .{form.fileType}
+                </span>
+              )}
+            </div>
           </div>
           <div>
             <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Tipe File *</label>
-            <select value={form.fileType} onChange={(e) => setForm({ ...form, fileType: e.target.value })} className={`w-full px-2.5 py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`}>
+            <select
+              value={form.fileType}
+              onChange={(e) => {
+                const nextType = e.target.value;
+                const nextName = /\.(SLDPRT|SLDASM)$/i.test(form.fileName.trim())
+                  ? normalizeFileName(form.fileName, nextType)
+                  : form.fileName;
+                setForm({ ...form, fileType: nextType, fileName: nextName });
+              }}
+              className={`w-full px-2.5 py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`}
+            >
               <option value="SLDPRT">.SLDPRT (Part)</option>
               <option value="SLDASM">.SLDASM (Assembly)</option>
             </select>
