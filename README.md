@@ -26,9 +26,11 @@ Aplikasi web **Product Lifecycle Management (PLM)** bergaya *Swiss Industrial En
    - **Dokumentasi Global R-SCUAD & Perawatan SolidWorks**.
    - **Manajemen Master Data & Backup**: Kelola daftar Desainer & Material, **Ekspor/Impor CSV** (kompatibel dengan Microsoft Excel & Google Sheets), serta **Ekspor/Impor JSON**.
 
-5. **GitHub Sync & Manajemen Tahun**
+5. **Sinkronisasi GitHub, Upload & Unduh File CAD Fisik**
    - **Auto-Pull** otomatis setelah login berhasil.
-   - Modal **GitHub Sync**: *1. Scan Struktur Folder*, *2. Pull Data JSON*, dan *3. Push ke GitHub*.
+   - **Upload File Fisik Langsung (Maks. 50 MB / file)**: Pada form *Tambah / Edit Desain*, anggota tim dapat melampirkan file `.SLDPRT`/`.SLDASM`, `.STEP`, dan `.DXF` untuk langsung di-commit ke folder target di GitHub (ekstensi nama file otomatis disesuaikan dengan Tipe File).
+   - **Unduh File CAD & Paket `.ZIP`**: Unduh file `.SLDPRT`/`.SLDASM`, `.STEP`, `.DXF` satuan dari **Inspector Properti CAD** maupun **Tabel Tracker**, atau unduh seluruh struktur folder repository sebagai `.ZIP` (dilengkapi deteksi pointer **Git LFS**).
+   - Modal **GitHub Sync**: *1. Scan Struktur Folder*, *2. Pull Data JSON*, *3. Push ke GitHub*, dan *Unduh Repo (.ZIP)*.
    - Dukungan multi-tahun (`+ Tahun Baru`) dan **Mode Arsip (Read-Only)**.
 
 ---
