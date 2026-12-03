@@ -10,7 +10,7 @@ import {
 } from './data/seed2026';
 import {
   validateNaming, computeAutoFix, addFolderNodeImmutable,
-  toB64, fromB64
+  toB64, fromB64, arrayBufferToBase64
 } from './utils/namingValidator';
 import { designsToCsv, parseCsvToDesigns } from './utils/csvHelper';
 import { TreeNodeView, InspectorPanel } from './components/TreeExplorer';
@@ -277,7 +277,92 @@ export default function App() {
     pushToast(`Struktur ${y}/ berhasil dikloning dari 2026.`, 'success');
   };
 
-  const handleSaveDesign = (rec) => {
+  const resolveDesignRepoPath = (design, overrideExt = null) => {
+    const rawFolder = (design.folderPath || '').replace(/^\/+|\/+$/g, '');
+    const endsWithCad = /\.(SLDASM|SLDPRT)$/i.test(rawFolder);
+    let targetFileName = (design.fileName || '').trim();
+
+    if (overrideExt) {
+      targetFileName = /\.(SLDPRT|SLDASM)$/i.test(targetFileName)
+        ? targetFileName.replace(/\.(SLDPRT|SLDASM)$/i, overrideExt)
+        : `${targetFileName}${overrideExt}`;
+    }
+
+    let targetPath;
+    if (endsWithCad && !overrideExt) {
+      targetPath = rawFolder;
+      targetFileName = rawFolder.split('/').pop() || targetFileName;
+    } else if (endsWithCad && overrideExt) {
+      const parentDir = rawFolder.split('/').slice(0, -1).join('/');
+      targetPath = parentDir ? `${parentDir}/${targetFileName}` : targetFileName;
+    } else {
+      targetPath = rawFolder ? `${rawFolder}/${targetFileName}` : targetFileName;
+    }
+    return { targetPath, targetFileName };
+  };
+
+  const uploadBinaryFileToGithub = async (targetPath, file, commitMessage) => {
+    const token = (ghConfig.token || '').trim();
+    if (!token) throw new Error('Token PAT tidak tersedia.');
+    const MAX_BYTES = 50 * 1024 * 1024;
+    if (file.size > MAX_BYTES) {
+      throw new Error(`Ukuran "${file.name}" melebihi batas 50 MB di browser. Gunakan GitHub Desktop.`);
+    }
+
+    const encodedPath = targetPath.split('/').map(encodeURIComponent).join('/');
+    const url = `https://api.github.com/repos/${LOCKED_REPO.owner}/${LOCKED_REPO.repo}/contents/${encodedPath}`;
+    const headers = {
+      Accept: 'application/vnd.github+json',
+      Authorization: `Bearer ${token}`
+    };
+
+    let sha;
+    const chk = await fetch(`${url}?ref=${encodeURIComponent(LOCKED_REPO.branch)}`, { headers });
+    if (chk.ok) sha = (await chk.json()).sha;
+
+    const buf = await file.arrayBuffer();
+    const content = arrayBufferToBase64(buf);
+    const body = {
+      message: commitMessage,
+      content,
+      branch: LOCKED_REPO.branch
+    };
+    if (sha) body.sha = sha;
+
+    const res = await fetch(url, {
+      method: 'PUT',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status} saat mengunggah ${targetPath}`);
+    addGhLog(`Upload sukses: ${targetPath}`, 'ok');
+  };
+
+  const handleSaveDesign = async (rec, pendingFiles = null) => {
+    const uploads = [];
+    if (pendingFiles?.cadFile) {
+      const { targetPath } = resolveDesignRepoPath(rec, null);
+      uploads.push({ file: pendingFiles.cadFile, targetPath });
+    }
+    if (pendingFiles?.stepFile) {
+      const { targetPath } = resolveDesignRepoPath(rec, '.STEP');
+      uploads.push({ file: pendingFiles.stepFile, targetPath });
+    }
+    if (pendingFiles?.dxfFile) {
+      const { targetPath } = resolveDesignRepoPath(rec, '.DXF');
+      uploads.push({ file: pendingFiles.dxfFile, targetPath });
+    }
+
+    if (uploads.length > 0) {
+      for (const item of uploads) {
+        await uploadBinaryFileToGithub(
+          item.targetPath,
+          item.file,
+          `Upload CAD ${item.targetPath} (${rec.versionFolder})`
+        );
+      }
+    }
+
     setAppData(prev => {
       const exists = prev.designs.some(x => x.id === rec.id);
       const designs = exists
@@ -288,7 +373,12 @@ export default function App() {
     setSelectedLineageFamily(rec.family);
     setSelectedNodeId(rec.folderPath);
     setDesignModal({ open: false, editId: null, preset: {} });
-    pushToast(`${rec.fileName} berhasil disimpan.`, 'success');
+    pushToast(
+      uploads.length > 0
+        ? `${rec.fileName} disimpan & ${uploads.length} file di-upload ke GitHub.`
+        : `${rec.fileName} berhasil disimpan.`,
+      'success'
+    );
   };
 
   const handleDeleteDesign = (id) => {
@@ -586,26 +676,7 @@ export default function App() {
       return;
     }
 
-    const rawFolder = (design.folderPath || '').replace(/^\/+|\/+$/g, '');
-    const endsWithCad = /\.(SLDASM|SLDPRT)$/i.test(rawFolder);
-    let targetFileName = (design.fileName || '').trim();
-
-    if (overrideExt) {
-      targetFileName = /\.(SLDPRT|SLDASM)$/i.test(targetFileName)
-        ? targetFileName.replace(/\.(SLDPRT|SLDASM)$/i, overrideExt)
-        : `${targetFileName}${overrideExt}`;
-    }
-
-    let targetPath;
-    if (endsWithCad && !overrideExt) {
-      targetPath = rawFolder;
-      targetFileName = rawFolder.split('/').pop() || targetFileName;
-    } else if (endsWithCad && overrideExt) {
-      const parentDir = rawFolder.split('/').slice(0, -1).join('/');
-      targetPath = parentDir ? `${parentDir}/${targetFileName}` : targetFileName;
-    } else {
-      targetPath = rawFolder ? `${rawFolder}/${targetFileName}` : targetFileName;
-    }
+    const { targetPath, targetFileName } = resolveDesignRepoPath(design, overrideExt);
 
     const encodedPath = targetPath.split('/').map(encodeURIComponent).join('/');
     const key = `${design.id}:${overrideExt || 'CAD'}`;

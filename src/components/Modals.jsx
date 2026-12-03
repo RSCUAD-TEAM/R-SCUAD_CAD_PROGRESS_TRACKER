@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { X, Lock, GitBranch, Download, Loader2 } from 'lucide-react';
+import { X, Lock, GitBranch, Download, Loader2, Upload } from 'lucide-react';
 import { validateNaming, computeAutoFix } from '../utils/namingValidator';
 import { LOCKED_REPO } from '../data/seed2026';
 
@@ -69,15 +69,36 @@ export function DesignFormModal({ editDesign, preset, activeYear, flatNodes, nod
     [normalizedFileName, form.fileType, form.folderPath, form.isCommercial]
   );
 
+  const [cadFile, setCadFile] = useState(null);
+  const [stepFile, setStepFile] = useState(null);
+  const [dxfFile, setDxfFile] = useState(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState('');
+
   const parentOptions = useMemo(() => {
     const norm = (form.family || '').trim().toUpperCase();
     return yearDesigns.filter(d => d.family === norm && d.id !== form.id);
   }, [yearDesigns, form.family, form.id]);
 
-  const handleSubmit = (e) => {
+  const handlePickCadFile = (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    setCadFile(f);
+    setUploadError('');
+    const upper = f.name.toUpperCase();
+    const detectedType = upper.endsWith('.SLDASM') ? 'SLDASM' : upper.endsWith('.SLDPRT') ? 'SLDPRT' : form.fileType;
+    setForm(prev => ({
+      ...prev,
+      fileType: detectedType,
+      fileName: prev.fileName.trim() ? prev.fileName : f.name.replace(/\.(SLDPRT|SLDASM)$/i, '')
+    }));
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    setUploadError('');
     const node = nodeMap[form.folderPath];
-    onSave({
+    const rec = {
       ...form,
       id: form.id || `d-${Date.now()}`,
       year: activeYear,
@@ -86,8 +107,24 @@ export function DesignFormModal({ editDesign, preset, activeYear, flatNodes, nod
       family: form.family.trim().toUpperCase().replace(/\s+/g, '_'),
       fileName: normalizeFileName(form.fileName, form.fileType),
       parentId: form.parentId || null,
+      hasStep: form.hasStep || !!stepFile,
+      hasDxf: form.hasDxf || !!dxfFile,
       notes: form.notes.trim()
-    });
+    };
+
+    if (!cadFile && !stepFile && !dxfFile) {
+      await onSave(rec, null);
+      return;
+    }
+
+    setUploading(true);
+    try {
+      await onSave(rec, { cadFile, stepFile, dxfFile });
+    } catch (err) {
+      setUploadError(err.message || 'Gagal mengunggah file ke GitHub.');
+    } finally {
+      setUploading(false);
+    }
   };
 
   return (
@@ -223,9 +260,66 @@ export function DesignFormModal({ editDesign, preset, activeYear, flatNodes, nod
           <textarea required rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Jelaskan perubahan geometri, mate, toleransi, atau bobot..." className={`w-full px-2.5 py-1.5 text-[12px] rounded-[4px] border outline-none ${ui.input}`} />
         </div>
 
+        {/* Upload File Fisik ke GitHub (Opsional) */}
+        <div className={`p-2.5 rounded-[4px] border flex flex-col gap-2 ${ui.subtle} ${ui.border}`}>
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <span className={`text-[11px] font-bold uppercase tracking-wider ${ui.textSec}`}>Upload File Fisik ke GitHub (Opsional)</span>
+            <span className={`font-mono text-[10px] ${ui.textMuted}`}>Maks. 50 MB / file</span>
+          </div>
+          {uploadError && (
+            <div className={`p-2 rounded-[4px] border text-[11px] ${isDark ? 'bg-red-500/15 border-red-500 text-red-300' : 'bg-red-50 border-red-600 text-red-800'}`}>
+              {uploadError}
+            </div>
+          )}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div>
+              <label className={`inline-flex items-center justify-center gap-1.5 w-full px-2 py-1.5 text-[11px] font-semibold rounded-[4px] border cursor-pointer ${ui.btn}`}>
+                <Upload size={11} />
+                <span className="truncate">{cadFile ? cadFile.name : 'Pilih .SLDPRT / .SLDASM'}</span>
+                <input type="file" accept=".sldprt,.sldasm,.SLDPRT,.SLDASM" className="hidden" onChange={handlePickCadFile} />
+              </label>
+              {cadFile && (
+                <div className="flex items-center justify-between text-[10px] font-mono mt-0.5 px-0.5">
+                  <span className={ui.textMuted}>{(cadFile.size / 1024 / 1024).toFixed(2)} MB</span>
+                  <button type="button" onClick={() => setCadFile(null)} className={ui.dangerText}>Hapus</button>
+                </div>
+              )}
+            </div>
+            <div>
+              <label className={`inline-flex items-center justify-center gap-1.5 w-full px-2 py-1.5 text-[11px] font-semibold rounded-[4px] border cursor-pointer ${ui.btn}`}>
+                <Upload size={11} />
+                <span className="truncate">{stepFile ? stepFile.name : 'Pilih .STEP'}</span>
+                <input type="file" accept=".step,.stp,.STEP,.STP" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) { setStepFile(f); setForm(p => ({ ...p, hasStep: true })); } }} />
+              </label>
+              {stepFile && (
+                <div className="flex items-center justify-between text-[10px] font-mono mt-0.5 px-0.5">
+                  <span className={ui.textMuted}>{(stepFile.size / 1024 / 1024).toFixed(2)} MB</span>
+                  <button type="button" onClick={() => setStepFile(null)} className={ui.dangerText}>Hapus</button>
+                </div>
+              )}
+            </div>
+            <div>
+              <label className={`inline-flex items-center justify-center gap-1.5 w-full px-2 py-1.5 text-[11px] font-semibold rounded-[4px] border cursor-pointer ${ui.btn}`}>
+                <Upload size={11} />
+                <span className="truncate">{dxfFile ? dxfFile.name : 'Pilih .DXF'}</span>
+                <input type="file" accept=".dxf,.DXF" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) { setDxfFile(f); setForm(p => ({ ...p, hasDxf: true })); } }} />
+              </label>
+              {dxfFile && (
+                <div className="flex items-center justify-between text-[10px] font-mono mt-0.5 px-0.5">
+                  <span className={ui.textMuted}>{(dxfFile.size / 1024 / 1024).toFixed(2)} MB</span>
+                  <button type="button" onClick={() => setDxfFile(null)} className={ui.dangerText}>Hapus</button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
         <div className={`pt-3 border-t flex items-center justify-end gap-2 ${ui.border}`}>
-          <button type="button" onClick={onClose} className={`px-3 py-1.5 text-[12px] font-semibold rounded-[4px] border ${ui.btn}`}>Batal</button>
-          <button type="submit" className={`px-3 py-1.5 text-[12px] font-semibold rounded-[4px] border ${ui.btnPrimary}`}>Simpan Desain</button>
+          <button type="button" disabled={uploading} onClick={onClose} className={`px-3 py-1.5 text-[12px] font-semibold rounded-[4px] border disabled:opacity-50 ${ui.btn}`}>Batal</button>
+          <button type="submit" disabled={uploading} className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold rounded-[4px] border disabled:opacity-55 ${ui.btnPrimary}`}>
+            {uploading && <Loader2 size={13} className="animate-spin" />}
+            <span>{uploading ? 'Mengunggah & Menyimpan...' : 'Simpan Desain'}</span>
+          </button>
         </div>
       </form>
     </ModalShell>
