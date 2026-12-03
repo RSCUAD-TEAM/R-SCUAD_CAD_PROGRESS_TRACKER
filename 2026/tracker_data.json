@@ -1,0 +1,1158 @@
+{
+  "years": [
+    "2026"
+  ],
+  "archivedYears": [],
+  "treesByYear": {
+    "2026": {
+      "id": "2026",
+      "name": "2026/",
+      "type": "ROOT_FOLDER",
+      "assembly": "ROOT",
+      "variant": "ALL",
+      "children": [
+        {
+          "id": "2026/ROBOT_ASSEMBLY.SLDASM",
+          "name": "ROBOT_ASSEMBLY.SLDASM",
+          "type": "ASSEMBLY",
+          "assembly": "ROOT",
+          "variant": "BASE-ROBOT",
+          "children": [],
+          "subtitle": "BASE-ROBOT"
+        },
+        {
+          "id": "2026/ROBOT_KEEPER_ASSEMBLY.SLDASM",
+          "name": "ROBOT_KEEPER_ASSEMBLY.SLDASM",
+          "type": "ASSEMBLY",
+          "assembly": "ROOT",
+          "variant": "BASE-ROBOT-KEEPER",
+          "children": [],
+          "subtitle": "BASE-ROBOT-KEEPER"
+        },
+        {
+          "id": "2026/COMPONENT",
+          "name": "COMPONENT/",
+          "type": "FOLDER",
+          "assembly": "ROOT",
+          "variant": "ALL",
+          "children": [
+            {
+              "id": "2026/COMPONENT/BODY",
+              "name": "BODY/",
+              "type": "FOLDER",
+              "assembly": "BODY",
+              "variant": "ALL",
+              "children": [
+                {
+                  "id": "2026/COMPONENT/BODY/BODY_ASSEMBLY.SLDASM",
+                  "name": "BODY_ASSEMBLY.SLDASM",
+                  "type": "ASSEMBLY",
+                  "assembly": "BODY",
+                  "variant": "ALL",
+                  "children": [],
+                  "subtitle": ""
+                },
+                {
+                  "id": "2026/COMPONENT/BODY/PART",
+                  "name": "PART/",
+                  "type": "FOLDER",
+                  "assembly": "BODY",
+                  "variant": "ALL",
+                  "children": [
+                    {
+                      "id": "2026/COMPONENT/BODY/PART/BASE_BODY",
+                      "name": "BASE_BODY/",
+                      "type": "FOLDER",
+                      "assembly": "BODY",
+                      "variant": "ALL",
+                      "children": [],
+                      "subtitle": ""
+                    },
+                    {
+                      "id": "2026/COMPONENT/BODY/PART/BATTERY",
+                      "name": "BATTERY/",
+                      "type": "FOLDER",
+                      "assembly": "BODY",
+                      "variant": "ALL",
+                      "children": [
+                        {
+                          "id": "2026/COMPONENT/BODY/PART/BATTERY/3S",
+                          "name": "3S/",
+                          "type": "FOLDER",
+                          "assembly": "BODY",
+                          "variant": "ALL",
+                          "children": [],
+                          "subtitle": ""
+                        },
+                        {
+                          "id": "2026/COMPONENT/BODY/PART/BATTERY/4S",
+                          "name": "4S/",
+                          "type": "FOLDER",
+                          "assembly": "BODY",
+                          "variant": "ALL",
+                          "children": [],
+                          "subtitle": ""
+                        }
+                      ],
+                      "subtitle": ""
+                    },
+                    {
+                      "id": "2026/COMPONENT/BODY/PART/COVER_BODY",
+                      "name": "COVER_BODY/",
+                      "type": "FOLDER",
+                      "assembly": "BODY",
+                      "variant": "ALL",
+                      "children": [],
+                      "subtitle": ""
+                    },
+                    {
+                      "id": "2026/COMPONENT/BODY/PART/DAMPER",
+                      "name": "DAMPER/",
+                      "type": "FOLDER",
+                      "assembly": "BODY",
+                      "variant": "ALL",
+                      "children": [
+                        {
+                          "id": "2026/COMPONENT/BODY/PART/DAMPER/BACK",
+                          "name": "BACK/",
+                          "type": "FOLDER",
+                          "assembly": "BODY",
+                          "variant": "ALL",
+                          "children": [
+                            {
+                              "id": "2026/COMPONENT/BODY/PART/DAMPER/BACK/LOWER",
+                              "name": "LOWER/",
+                              "type": "FOLDER",
+                              "assembly": "BODY",
+                              "variant": "ALL",
+                              "children": [],
+                              "subtitle": ""
+                            }
+                          ],
+                          "subtitle": ""
+                        },
+                        {
+                          "id": "2026/COMPONENT/BODY/PART/DAMPER/FRONT",
+                          "name": "FRONT/",
+                          "type": "FOLDER",
+                          "assembly": "BODY",
+                          "variant": "ALL",
+                          "children": [
+                            {
+                              "id": "2026/COMPONENT/BODY/PART/DAMPER/FRONT/UPPER",
+                              "name": "UPPER/",
+                              "type": "FOLDER",
+                              "assembly": "BODY",
+                              "variant": "ALL",
+                              "children": [],
+                              "subtitle": ""
+                            }
+                          ],
+                          "subtitle": ""
+                        }
+                      ],
+                      "subtitle": ""
+                    },
+                    {
+                      "id": "2026/COMPONENT/BODY/PART/HOLDER",
+                      "name": "HOLDER/",
+                      "type": "FOLDER",
+                      "assembly": "BODY",
+                      "variant": "ALL",
+                      "children": [],
+                      "subtitle": ""
+                    },
+                    {
+                      "id": "2026/COMPONENT/BODY/PART/HOLDING_BRACKET",
+                      "name": "HOLDING_BRACKET/",
+                      "type": "FOLDER",
+                      "assembly": "BODY",
+                      "variant": "ALL",
+                      "children": [
+                        {
+                          "id": "2026/COMPONENT/BODY/PART/HOLDING_BRACKET/BACK",
+                          "name": "BACK/",
+                          "type": "FOLDER",
+                          "assembly": "BODY",
+                          "variant": "ALL",
+                          "children": [],
+                          "subtitle": ""
+                        },
+                        {
+                          "id": "2026/COMPONENT/BODY/PART/HOLDING_BRACKET/FRONT",
+                          "name": "FRONT/",
+                          "type": "FOLDER",
+                          "assembly": "BODY",
+                          "variant": "ALL",
+                          "children": [],
+                          "subtitle": ""
+                        }
+                      ],
+                      "subtitle": ""
+                    },
+                    {
+                      "id": "2026/COMPONENT/BODY/PART/LOCK_COVER",
+                      "name": "LOCK_COVER/",
+                      "type": "FOLDER",
+                      "assembly": "BODY",
+                      "variant": "ALL",
+                      "children": [],
+                      "subtitle": ""
+                    },
+                    {
+                      "id": "2026/COMPONENT/BODY/PART/MARKER",
+                      "name": "MARKER/",
+                      "type": "FOLDER",
+                      "assembly": "BODY",
+                      "variant": "ALL",
+                      "children": [
+                        {
+                          "id": "2026/COMPONENT/BODY/PART/MARKER/BACK",
+                          "name": "BACK/",
+                          "type": "FOLDER",
+                          "assembly": "BODY",
+                          "variant": "ALL",
+                          "children": [],
+                          "subtitle": ""
+                        },
+                        {
+                          "id": "2026/COMPONENT/BODY/PART/MARKER/FRONT",
+                          "name": "FRONT/",
+                          "type": "FOLDER",
+                          "assembly": "BODY",
+                          "variant": "ALL",
+                          "children": [],
+                          "subtitle": ""
+                        }
+                      ],
+                      "subtitle": ""
+                    },
+                    {
+                      "id": "2026/COMPONENT/BODY/PART/MINI_PC",
+                      "name": "MINI_PC/",
+                      "type": "FOLDER",
+                      "assembly": "BODY",
+                      "variant": "ALL",
+                      "children": [
+                        {
+                          "id": "2026/COMPONENT/BODY/PART/MINI_PC/COVER_JETSON",
+                          "name": "COVER_JETSON/",
+                          "type": "FOLDER",
+                          "assembly": "BODY",
+                          "variant": "BASE-ROBOT",
+                          "children": [
+                            {
+                              "id": "2026/COMPONENT/BODY/PART/MINI_PC/COVER_JETSON/JETSON",
+                              "name": "JETSON/",
+                              "type": "FOLDER",
+                              "assembly": "BODY",
+                              "variant": "BASE-ROBOT",
+                              "children": [],
+                              "subtitle": ""
+                            }
+                          ],
+                          "subtitle": ""
+                        },
+                        {
+                          "id": "2026/COMPONENT/BODY/PART/MINI_PC/COVER_JETSON_BOTIS",
+                          "name": "COVER_JETSON_BOTIS/",
+                          "type": "FOLDER",
+                          "assembly": "BODY",
+                          "variant": "BASE-ROBOT-KEEPER",
+                          "children": [
+                            {
+                              "id": "2026/COMPONENT/BODY/PART/MINI_PC/COVER_JETSON_BOTIS/JETSON",
+                              "name": "JETSON/",
+                              "type": "FOLDER",
+                              "assembly": "BODY",
+                              "variant": "BASE-ROBOT-KEEPER",
+                              "children": [],
+                              "subtitle": ""
+                            }
+                          ],
+                          "subtitle": ""
+                        },
+                        {
+                          "id": "2026/COMPONENT/BODY/PART/MINI_PC/COVER_NUC_BOTIS",
+                          "name": "COVER_NUC_BOTIS/",
+                          "type": "FOLDER",
+                          "assembly": "BODY",
+                          "variant": "BASE-ROBOT-KEEPER",
+                          "children": [],
+                          "subtitle": ""
+                        }
+                      ],
+                      "subtitle": ""
+                    },
+                    {
+                      "id": "2026/COMPONENT/BODY/PART/NECK_LOCK",
+                      "name": "NECK_LOCK/",
+                      "type": "FOLDER",
+                      "assembly": "BODY",
+                      "variant": "ALL",
+                      "children": [
+                        {
+                          "id": "2026/COMPONENT/BODY/PART/NECK_LOCK/V1",
+                          "name": "V1/",
+                          "type": "FOLDER",
+                          "assembly": "BODY",
+                          "variant": "ALL",
+                          "children": [],
+                          "subtitle": ""
+                        },
+                        {
+                          "id": "2026/COMPONENT/BODY/PART/NECK_LOCK/V2",
+                          "name": "V2/",
+                          "type": "FOLDER",
+                          "assembly": "BODY",
+                          "variant": "ALL",
+                          "children": [],
+                          "subtitle": ""
+                        }
+                      ],
+                      "subtitle": ""
+                    },
+                    {
+                      "id": "2026/COMPONENT/BODY/PART/SERVO",
+                      "name": "SERVO/",
+                      "type": "FOLDER",
+                      "assembly": "BODY",
+                      "variant": "ALL",
+                      "children": [
+                        {
+                          "id": "2026/COMPONENT/BODY/PART/SERVO/MX-28",
+                          "name": "MX-28/",
+                          "type": "FOLDER",
+                          "assembly": "BODY",
+                          "variant": "ALL",
+                          "children": [],
+                          "subtitle": ""
+                        },
+                        {
+                          "id": "2026/COMPONENT/BODY/PART/SERVO/MX-64",
+                          "name": "MX-64/",
+                          "type": "FOLDER",
+                          "assembly": "BODY",
+                          "variant": "ALL",
+                          "children": [],
+                          "subtitle": ""
+                        }
+                      ],
+                      "subtitle": ""
+                    }
+                  ],
+                  "subtitle": ""
+                }
+              ],
+              "subtitle": ""
+            },
+            {
+              "id": "2026/COMPONENT/HAND",
+              "name": "HAND/",
+              "type": "FOLDER",
+              "assembly": "HAND",
+              "variant": "ALL",
+              "children": [
+                {
+                  "id": "2026/COMPONENT/HAND/L_HAND_ASSEMBLY.SLDASM",
+                  "name": "L_HAND_ASSEMBLY.SLDASM",
+                  "type": "ASSEMBLY",
+                  "assembly": "HAND",
+                  "variant": "ALL",
+                  "children": [],
+                  "subtitle": ""
+                },
+                {
+                  "id": "2026/COMPONENT/HAND/R_HAND_ASSEMBLY.SLDASM",
+                  "name": "R_HAND_ASSEMBLY.SLDASM",
+                  "type": "ASSEMBLY",
+                  "assembly": "HAND",
+                  "variant": "ALL",
+                  "children": [],
+                  "subtitle": ""
+                },
+                {
+                  "id": "2026/COMPONENT/HAND/DEFAULT",
+                  "name": "DEFAULT/",
+                  "type": "FOLDER",
+                  "assembly": "HAND",
+                  "variant": "BASE-ROBOT",
+                  "children": [
+                    {
+                      "id": "2026/COMPONENT/HAND/DEFAULT/V1",
+                      "name": "V1/",
+                      "type": "FOLDER",
+                      "assembly": "HAND",
+                      "variant": "BASE-ROBOT",
+                      "children": [],
+                      "subtitle": ""
+                    },
+                    {
+                      "id": "2026/COMPONENT/HAND/DEFAULT/V2",
+                      "name": "V2/",
+                      "type": "FOLDER",
+                      "assembly": "HAND",
+                      "variant": "BASE-ROBOT",
+                      "children": [],
+                      "subtitle": ""
+                    }
+                  ],
+                  "subtitle": ""
+                },
+                {
+                  "id": "2026/COMPONENT/HAND/KEEPER",
+                  "name": "KEEPER/",
+                  "type": "FOLDER",
+                  "assembly": "HAND",
+                  "variant": "BASE-ROBOT-KEEPER",
+                  "children": [
+                    {
+                      "id": "2026/COMPONENT/HAND/KEEPER/V1",
+                      "name": "V1/",
+                      "type": "FOLDER",
+                      "assembly": "HAND",
+                      "variant": "BASE-ROBOT-KEEPER",
+                      "children": [],
+                      "subtitle": ""
+                    },
+                    {
+                      "id": "2026/COMPONENT/HAND/KEEPER/V2",
+                      "name": "V2/",
+                      "type": "FOLDER",
+                      "assembly": "HAND",
+                      "variant": "BASE-ROBOT-KEEPER",
+                      "children": [],
+                      "subtitle": ""
+                    }
+                  ],
+                  "subtitle": ""
+                },
+                {
+                  "id": "2026/COMPONENT/HAND/PART",
+                  "name": "PART/",
+                  "type": "FOLDER",
+                  "assembly": "HAND",
+                  "variant": "ALL",
+                  "children": [
+                    {
+                      "id": "2026/COMPONENT/HAND/PART/ARM",
+                      "name": "ARM/",
+                      "type": "FOLDER",
+                      "assembly": "HAND",
+                      "variant": "ALL",
+                      "children": [
+                        {
+                          "id": "2026/COMPONENT/HAND/PART/ARM/ARM_DUMPER",
+                          "name": "ARM_DUMPER/",
+                          "type": "FOLDER",
+                          "assembly": "HAND",
+                          "variant": "ALL",
+                          "children": [],
+                          "subtitle": ""
+                        },
+                        {
+                          "id": "2026/COMPONENT/HAND/PART/ARM/LOWER_ARM",
+                          "name": "LOWER_ARM/",
+                          "type": "FOLDER",
+                          "assembly": "HAND",
+                          "variant": "ALL",
+                          "children": [
+                            {
+                              "id": "2026/COMPONENT/HAND/PART/ARM/LOWER_ARM/V1",
+                              "name": "V1/",
+                              "type": "FOLDER",
+                              "assembly": "HAND",
+                              "variant": "BASE-ROBOT",
+                              "children": [],
+                              "subtitle": ""
+                            },
+                            {
+                              "id": "2026/COMPONENT/HAND/PART/ARM/LOWER_ARM/V2",
+                              "name": "V2/",
+                              "type": "FOLDER",
+                              "assembly": "HAND",
+                              "variant": "BASE-ROBOT",
+                              "children": [],
+                              "subtitle": ""
+                            },
+                            {
+                              "id": "2026/COMPONENT/HAND/PART/ARM/LOWER_ARM/KEEPER",
+                              "name": "KEEPER/",
+                              "type": "FOLDER",
+                              "assembly": "HAND",
+                              "variant": "BASE-ROBOT-KEEPER",
+                              "children": [],
+                              "subtitle": ""
+                            }
+                          ],
+                          "subtitle": ""
+                        },
+                        {
+                          "id": "2026/COMPONENT/HAND/PART/ARM/MARKER_ARM",
+                          "name": "MARKER_ARM/",
+                          "type": "FOLDER",
+                          "assembly": "HAND",
+                          "variant": "ALL",
+                          "children": [],
+                          "subtitle": ""
+                        },
+                        {
+                          "id": "2026/COMPONENT/HAND/PART/ARM/UPPER_ARM",
+                          "name": "UPPER_ARM/",
+                          "type": "FOLDER",
+                          "assembly": "HAND",
+                          "variant": "ALL",
+                          "children": [
+                            {
+                              "id": "2026/COMPONENT/HAND/PART/ARM/UPPER_ARM/KEEPER",
+                              "name": "KEEPER/",
+                              "type": "FOLDER",
+                              "assembly": "HAND",
+                              "variant": "BASE-ROBOT-KEEPER",
+                              "children": [],
+                              "subtitle": ""
+                            },
+                            {
+                              "id": "2026/COMPONENT/HAND/PART/ARM/UPPER_ARM/V1",
+                              "name": "V1/",
+                              "type": "FOLDER",
+                              "assembly": "HAND",
+                              "variant": "BASE-ROBOT",
+                              "children": [],
+                              "subtitle": ""
+                            },
+                            {
+                              "id": "2026/COMPONENT/HAND/PART/ARM/UPPER_ARM/V2",
+                              "name": "V2/",
+                              "type": "FOLDER",
+                              "assembly": "HAND",
+                              "variant": "BASE-ROBOT",
+                              "children": [],
+                              "subtitle": ""
+                            }
+                          ],
+                          "subtitle": ""
+                        }
+                      ],
+                      "subtitle": ""
+                    },
+                    {
+                      "id": "2026/COMPONENT/HAND/PART/SERVO",
+                      "name": "SERVO/",
+                      "type": "FOLDER",
+                      "assembly": "HAND",
+                      "variant": "ALL",
+                      "children": [
+                        {
+                          "id": "2026/COMPONENT/HAND/PART/SERVO/MX-28",
+                          "name": "MX-28/",
+                          "type": "FOLDER",
+                          "assembly": "HAND",
+                          "variant": "ALL",
+                          "children": [],
+                          "subtitle": ""
+                        },
+                        {
+                          "id": "2026/COMPONENT/HAND/PART/SERVO/MX-64",
+                          "name": "MX-64/",
+                          "type": "FOLDER",
+                          "assembly": "HAND",
+                          "variant": "ALL",
+                          "children": [],
+                          "subtitle": ""
+                        }
+                      ],
+                      "subtitle": ""
+                    },
+                    {
+                      "id": "2026/COMPONENT/HAND/PART/SHOULDER",
+                      "name": "SHOULDER/",
+                      "type": "FOLDER",
+                      "assembly": "HAND",
+                      "variant": "ALL",
+                      "children": [
+                        {
+                          "id": "2026/COMPONENT/HAND/PART/SHOULDER/SUPPORT_SHOULDER_28",
+                          "name": "SUPPORT_SHOULDER_28/",
+                          "type": "FOLDER",
+                          "assembly": "HAND",
+                          "variant": "ALL",
+                          "children": [
+                            {
+                              "id": "2026/COMPONENT/HAND/PART/SHOULDER/SUPPORT_SHOULDER_28/V1",
+                              "name": "V1/",
+                              "type": "FOLDER",
+                              "assembly": "HAND",
+                              "variant": "ALL",
+                              "children": [],
+                              "subtitle": ""
+                            },
+                            {
+                              "id": "2026/COMPONENT/HAND/PART/SHOULDER/SUPPORT_SHOULDER_28/V2",
+                              "name": "V2/",
+                              "type": "FOLDER",
+                              "assembly": "HAND",
+                              "variant": "ALL",
+                              "children": [],
+                              "subtitle": ""
+                            }
+                          ],
+                          "subtitle": ""
+                        }
+                      ],
+                      "subtitle": ""
+                    }
+                  ],
+                  "subtitle": ""
+                }
+              ],
+              "subtitle": ""
+            },
+            {
+              "id": "2026/COMPONENT/HEAD",
+              "name": "HEAD/",
+              "type": "FOLDER",
+              "assembly": "HEAD",
+              "variant": "ALL",
+              "children": [
+                {
+                  "id": "2026/COMPONENT/HEAD/HEAD_ASSEMBLY.SLDASM",
+                  "name": "HEAD_ASSEMBLY.SLDASM",
+                  "type": "ASSEMBLY",
+                  "assembly": "HEAD",
+                  "variant": "ALL",
+                  "children": [],
+                  "subtitle": ""
+                },
+                {
+                  "id": "2026/COMPONENT/HEAD/PART",
+                  "name": "PART/",
+                  "type": "FOLDER",
+                  "assembly": "HEAD",
+                  "variant": "ALL",
+                  "children": [
+                    {
+                      "id": "2026/COMPONENT/HEAD/PART/CAMERA",
+                      "name": "CAMERA/",
+                      "type": "FOLDER",
+                      "assembly": "HEAD",
+                      "variant": "ALL",
+                      "children": [],
+                      "subtitle": ""
+                    },
+                    {
+                      "id": "2026/COMPONENT/HEAD/PART/COVER_HEAD",
+                      "name": "COVER_HEAD/",
+                      "type": "FOLDER",
+                      "assembly": "HEAD",
+                      "variant": "ALL",
+                      "children": [],
+                      "subtitle": ""
+                    },
+                    {
+                      "id": "2026/COMPONENT/HEAD/PART/FRAME_HEAD",
+                      "name": "FRAME_HEAD/",
+                      "type": "FOLDER",
+                      "assembly": "HEAD",
+                      "variant": "ALL",
+                      "children": [],
+                      "subtitle": ""
+                    },
+                    {
+                      "id": "2026/COMPONENT/HEAD/PART/NECK",
+                      "name": "NECK/",
+                      "type": "FOLDER",
+                      "assembly": "HEAD",
+                      "variant": "ALL",
+                      "children": [],
+                      "subtitle": ""
+                    },
+                    {
+                      "id": "2026/COMPONENT/HEAD/PART/SERVO",
+                      "name": "SERVO/",
+                      "type": "FOLDER",
+                      "assembly": "HEAD",
+                      "variant": "ALL",
+                      "children": [
+                        {
+                          "id": "2026/COMPONENT/HEAD/PART/SERVO/MX-28",
+                          "name": "MX-28/",
+                          "type": "FOLDER",
+                          "assembly": "HEAD",
+                          "variant": "ALL",
+                          "children": [],
+                          "subtitle": ""
+                        }
+                      ],
+                      "subtitle": ""
+                    },
+                    {
+                      "id": "2026/COMPONENT/HEAD/PART/SPACER",
+                      "name": "SPACER/",
+                      "type": "FOLDER",
+                      "assembly": "HEAD",
+                      "variant": "ALL",
+                      "children": [],
+                      "subtitle": ""
+                    }
+                  ],
+                  "subtitle": ""
+                }
+              ],
+              "subtitle": ""
+            },
+            {
+              "id": "2026/COMPONENT/LEG",
+              "name": "LEG/",
+              "type": "FOLDER",
+              "assembly": "LEG",
+              "variant": "ALL",
+              "children": [
+                {
+                  "id": "2026/COMPONENT/LEG/L_LEG_ASSEMBLY.SLDASM",
+                  "name": "L_LEG_ASSEMBLY.SLDASM",
+                  "type": "ASSEMBLY",
+                  "assembly": "LEG",
+                  "variant": "ALL",
+                  "children": [],
+                  "subtitle": ""
+                },
+                {
+                  "id": "2026/COMPONENT/LEG/R_LEG_ASSEMBLY.SLDASM",
+                  "name": "R_LEG_ASSEMBLY.SLDASM",
+                  "type": "ASSEMBLY",
+                  "assembly": "LEG",
+                  "variant": "ALL",
+                  "children": [],
+                  "subtitle": ""
+                },
+                {
+                  "id": "2026/COMPONENT/LEG/PART",
+                  "name": "PART/",
+                  "type": "FOLDER",
+                  "assembly": "LEG",
+                  "variant": "ALL",
+                  "children": [
+                    {
+                      "id": "2026/COMPONENT/LEG/PART/ANKLE",
+                      "name": "ANKLE/",
+                      "type": "FOLDER",
+                      "assembly": "LEG",
+                      "variant": "ALL",
+                      "children": [],
+                      "subtitle": ""
+                    },
+                    {
+                      "id": "2026/COMPONENT/LEG/PART/CONNECTOR",
+                      "name": "CONNECTOR/",
+                      "type": "FOLDER",
+                      "assembly": "LEG",
+                      "variant": "ALL",
+                      "children": [],
+                      "subtitle": ""
+                    },
+                    {
+                      "id": "2026/COMPONENT/LEG/PART/HIP_YAW",
+                      "name": "HIP_YAW/",
+                      "type": "FOLDER",
+                      "assembly": "LEG",
+                      "variant": "ALL",
+                      "children": [],
+                      "subtitle": ""
+                    },
+                    {
+                      "id": "2026/COMPONENT/LEG/PART/LEG",
+                      "name": "LEG/",
+                      "type": "FOLDER",
+                      "assembly": "LEG",
+                      "variant": "ALL",
+                      "children": [],
+                      "subtitle": ""
+                    },
+                    {
+                      "id": "2026/COMPONENT/LEG/PART/LEG_BALANCE",
+                      "name": "LEG_BALANCE/",
+                      "type": "FOLDER",
+                      "assembly": "LEG",
+                      "variant": "ALL",
+                      "children": [
+                        {
+                          "id": "2026/COMPONENT/LEG/PART/LEG_BALANCE/V1",
+                          "name": "V1/",
+                          "type": "FOLDER",
+                          "assembly": "LEG",
+                          "variant": "ALL",
+                          "children": [],
+                          "subtitle": ""
+                        },
+                        {
+                          "id": "2026/COMPONENT/LEG/PART/LEG_BALANCE/V2",
+                          "name": "V2/",
+                          "type": "FOLDER",
+                          "assembly": "LEG",
+                          "variant": "ALL",
+                          "children": [],
+                          "subtitle": ""
+                        }
+                      ],
+                      "subtitle": ""
+                    },
+                    {
+                      "id": "2026/COMPONENT/LEG/PART/SERVO",
+                      "name": "SERVO/",
+                      "type": "FOLDER",
+                      "assembly": "LEG",
+                      "variant": "ALL",
+                      "children": [
+                        {
+                          "id": "2026/COMPONENT/LEG/PART/SERVO/MX-106",
+                          "name": "MX-106/",
+                          "type": "FOLDER",
+                          "assembly": "LEG",
+                          "variant": "ALL",
+                          "children": [],
+                          "subtitle": ""
+                        },
+                        {
+                          "id": "2026/COMPONENT/LEG/PART/SERVO/MX-64",
+                          "name": "MX-64/",
+                          "type": "FOLDER",
+                          "assembly": "LEG",
+                          "variant": "ALL",
+                          "children": [],
+                          "subtitle": ""
+                        }
+                      ],
+                      "subtitle": ""
+                    }
+                  ],
+                  "subtitle": ""
+                }
+              ],
+              "subtitle": ""
+            }
+          ],
+          "subtitle": ""
+        },
+        {
+          "id": "2026/DESIGN_KEEPER",
+          "name": "DESIGN_KEEPER/",
+          "type": "FOLDER",
+          "assembly": "DESIGN_KEEPER",
+          "variant": "BASE-ROBOT-KEEPER",
+          "children": [
+            {
+              "id": "2026/DESIGN_KEEPER/COVER_JETSON_BOTIS",
+              "name": "COVER_JETSON_BOTIS/",
+              "type": "FOLDER",
+              "assembly": "DESIGN_KEEPER",
+              "variant": "BASE-ROBOT-KEEPER",
+              "children": [],
+              "subtitle": ""
+            },
+            {
+              "id": "2026/DESIGN_KEEPER/COVER_NUC_BOTIS",
+              "name": "COVER_NUC_BOTIS/",
+              "type": "FOLDER",
+              "assembly": "DESIGN_KEEPER",
+              "variant": "BASE-ROBOT-KEEPER",
+              "children": [],
+              "subtitle": ""
+            },
+            {
+              "id": "2026/DESIGN_KEEPER/SERVO",
+              "name": "SERVO/",
+              "type": "FOLDER",
+              "assembly": "DESIGN_KEEPER",
+              "variant": "BASE-ROBOT-KEEPER",
+              "children": [
+                {
+                  "id": "2026/DESIGN_KEEPER/SERVO/MX-28",
+                  "name": "MX-28/",
+                  "type": "FOLDER",
+                  "assembly": "DESIGN_KEEPER",
+                  "variant": "BASE-ROBOT-KEEPER",
+                  "children": [],
+                  "subtitle": ""
+                },
+                {
+                  "id": "2026/DESIGN_KEEPER/SERVO/MX-64",
+                  "name": "MX-64/",
+                  "type": "FOLDER",
+                  "assembly": "DESIGN_KEEPER",
+                  "variant": "BASE-ROBOT-KEEPER",
+                  "children": [],
+                  "subtitle": ""
+                }
+              ],
+              "subtitle": ""
+            }
+          ],
+          "subtitle": ""
+        }
+      ],
+      "subtitle": ""
+    }
+  },
+  "auditLogs": [],
+  "masterData": {
+    "designers": [
+      "Arvin Mahmud",
+      "Rafi Pratama",
+      "Dimas Saputra",
+      "Nadia Kusuma",
+      "Bagas Wijaya"
+    ],
+    "materials": [
+      "Aluminium 6061-T6",
+      "Aluminium 7075",
+      "PLA+ (3D Print)",
+      "PETG-CF (3D Print)",
+      "Carbon Fiber 2mm",
+      "TPU 95A (Damper)",
+      "Komponen Komersial"
+    ]
+  },
+  "designs": [
+    {
+      "id": "d-01",
+      "year": "2026",
+      "assembly": "HAND",
+      "folderPath": "2026/COMPONENT/HAND/PART/ARM/LOWER_ARM/V1",
+      "versionFolder": "V1",
+      "fileType": "SLDPRT",
+      "variant": "BASE-ROBOT",
+      "family": "LOWER_ARM",
+      "fileName": "L_LOWER_ARM.SLDPRT",
+      "parentId": null,
+      "designer": "Rafi Pratama",
+      "date": "2025-11-18",
+      "material": "PLA+ (3D Print)",
+      "status": "Approved",
+      "isCommercial": false,
+      "hasStep": true,
+      "hasDxf": false,
+      "notes": "Geometri awal lower arm kiri dengan dudukan horn MX-28 standar."
+    },
+    {
+      "id": "d-02",
+      "year": "2026",
+      "assembly": "HAND",
+      "folderPath": "2026/COMPONENT/HAND/PART/ARM/LOWER_ARM/V2",
+      "versionFolder": "V2",
+      "fileType": "SLDPRT",
+      "variant": "BASE-ROBOT",
+      "family": "LOWER_ARM",
+      "fileName": "L_LOWER_ARM.SLDPRT",
+      "parentId": "d-01",
+      "designer": "Dimas Saputra",
+      "date": "2026-01-22",
+      "material": "Aluminium 6061-T6",
+      "status": "Manufaktur",
+      "isCommercial": false,
+      "hasStep": true,
+      "hasDxf": true,
+      "notes": "Pengurangan bobot 18% melalui pocketing truss dan penambahan fillet R3."
+    },
+    {
+      "id": "d-03",
+      "year": "2026",
+      "assembly": "HAND",
+      "folderPath": "2026/COMPONENT/HAND/PART/ARM/LOWER_ARM/KEEPER",
+      "versionFolder": "KEEPER",
+      "fileType": "SLDPRT",
+      "variant": "BASE-ROBOT-KEEPER",
+      "family": "LOWER_ARM",
+      "fileName": "L_LOWER_ARM_KEEPER.SLDPRT",
+      "parentId": "d-01",
+      "designer": "Arvin Mahmud",
+      "date": "2026-02-14",
+      "material": "Carbon Fiber 2mm",
+      "status": "Review",
+      "isCommercial": false,
+      "hasStep": true,
+      "hasDxf": true,
+      "notes": "Cabang khusus kiper: rentang lengan diperpanjang +45mm dengan penguat rib."
+    },
+    {
+      "id": "d-04",
+      "year": "2026",
+      "assembly": "BODY",
+      "folderPath": "2026/COMPONENT/BODY/BODY_ASSEMBLY.SLDASM",
+      "versionFolder": "V1",
+      "fileType": "SLDASM",
+      "variant": "BASE-ROBOT",
+      "family": "BODY_ASSEMBLY",
+      "fileName": "BODY_ASSEMBLY.SLDASM",
+      "parentId": null,
+      "designer": "Arvin Mahmud",
+      "date": "2025-12-09",
+      "material": "Aluminium 6061-T6",
+      "status": "Approved",
+      "isCommercial": false,
+      "hasStep": true,
+      "hasDxf": false,
+      "notes": "Integrasi BASE_BODY, BATTERY 4S, MINI_PC Jetson, dan damper depan/belakang."
+    },
+    {
+      "id": "d-05",
+      "year": "2026",
+      "assembly": "BODY",
+      "folderPath": "2026/COMPONENT/BODY/PART/NECK_LOCK/V1",
+      "versionFolder": "V1",
+      "fileType": "SLDPRT",
+      "variant": "BASE-ROBOT",
+      "family": "NECK_LOCK",
+      "fileName": "U_NECK_LOCK.SLDPRT",
+      "parentId": null,
+      "designer": "Nadia Kusuma",
+      "date": "2026-01-10",
+      "material": "PETG-CF (3D Print)",
+      "status": "Approved",
+      "isCommercial": false,
+      "hasStep": true,
+      "hasDxf": false,
+      "notes": "Kunci leher awal untuk meredam getaran saat robot jatuh."
+    },
+    {
+      "id": "d-06",
+      "year": "2026",
+      "assembly": "BODY",
+      "folderPath": "2026/COMPONENT/BODY/PART/NECK_LOCK/V2",
+      "versionFolder": "V2",
+      "fileType": "SLDPRT",
+      "variant": "BASE-ROBOT",
+      "family": "NECK_LOCK",
+      "fileName": "U_NECK_LOCK.SLDPRT",
+      "parentId": "d-05",
+      "designer": "Nadia Kusuma",
+      "date": "2026-03-05",
+      "material": "Aluminium 6061-T6",
+      "status": "Revisi",
+      "isCommercial": false,
+      "hasStep": false,
+      "hasDxf": false,
+      "notes": "Penyesuaian toleransi lubang baut M3 +0.15mm agar mudah dirakit."
+    },
+    {
+      "id": "d-07",
+      "year": "2026",
+      "assembly": "HEAD",
+      "folderPath": "2026/COMPONENT/HEAD/HEAD_ASSEMBLY.SLDASM",
+      "versionFolder": "V1",
+      "fileType": "SLDASM",
+      "variant": "BASE-ROBOT",
+      "family": "HEAD_ASSEMBLY",
+      "fileName": "HEAD_ASSEMBLY.SLDASM",
+      "parentId": null,
+      "designer": "Bagas Wijaya",
+      "date": "2026-02-02",
+      "material": "PLA+ (3D Print)",
+      "status": "Review",
+      "isCommercial": false,
+      "hasStep": true,
+      "hasDxf": false,
+      "notes": "Assembly kepala lengkap dengan kamera wide-angle dan servo pan-tilt MX-28."
+    },
+    {
+      "id": "d-08",
+      "year": "2026",
+      "assembly": "HEAD",
+      "folderPath": "2026/COMPONENT/HEAD/PART/COVER_HEAD",
+      "versionFolder": "V1",
+      "fileType": "SLDPRT",
+      "variant": "BASE-ROBOT",
+      "family": "COVER_HEAD",
+      "fileName": "COVER_HEAD_V1.SLDPRT",
+      "parentId": null,
+      "designer": "Bagas Wijaya",
+      "date": "2026-03-19",
+      "material": "PLA+ (3D Print)",
+      "status": "Draft",
+      "isCommercial": false,
+      "hasStep": false,
+      "hasDxf": false,
+      "notes": "Draft penutup kepala (contoh pelanggaran penamaan _V1 untuk uji Audit Global)."
+    },
+    {
+      "id": "d-09",
+      "year": "2026",
+      "assembly": "LEG",
+      "folderPath": "2026/COMPONENT/LEG/L_LEG_ASSEMBLY.SLDASM",
+      "versionFolder": "V1",
+      "fileType": "SLDASM",
+      "variant": "BASE-ROBOT",
+      "family": "L_LEG_ASSEMBLY",
+      "fileName": "L_LEG_ASSEMBLY.SLDASM",
+      "parentId": null,
+      "designer": "Dimas Saputra",
+      "date": "2026-04-08",
+      "material": "Aluminium 7075",
+      "status": "Manufaktur",
+      "isCommercial": false,
+      "hasStep": true,
+      "hasDxf": true,
+      "notes": "Sub-assembly kaki kiri dengan 6-DOF MX-106 & MX-64 siap produksi CNC."
+    },
+    {
+      "id": "d-10",
+      "year": "2026",
+      "assembly": "LEG",
+      "folderPath": "2026/COMPONENT/LEG/PART/LEG_BALANCE/V2",
+      "versionFolder": "V2",
+      "fileType": "SLDPRT",
+      "variant": "BASE-ROBOT",
+      "family": "LEG_BALANCE",
+      "fileName": "L_LEG_BALANCE.SLDPRT",
+      "parentId": null,
+      "designer": "Rafi Pratama",
+      "date": "2026-05-12",
+      "material": "Aluminium 6061-T6",
+      "status": "Approved",
+      "isCommercial": false,
+      "hasStep": true,
+      "hasDxf": true,
+      "notes": "Penyeimbang ankle versi 2 dengan sudut kemiringan optimal untuk tendangan."
+    },
+    {
+      "id": "d-11",
+      "year": "2026",
+      "assembly": "DESIGN_KEEPER",
+      "folderPath": "2026/DESIGN_KEEPER/COVER_JETSON_BOTIS",
+      "versionFolder": "V1",
+      "fileType": "SLDPRT",
+      "variant": "BASE-ROBOT-KEEPER",
+      "family": "COVER_JETSON_BOTIS",
+      "fileName": "B_COVER_JETSON_BOTIS.SLDPRT",
+      "parentId": null,
+      "designer": "Arvin Mahmud",
+      "date": "2026-06-03",
+      "material": "PETG-CF (3D Print)",
+      "status": "Review",
+      "isCommercial": false,
+      "hasStep": true,
+      "hasDxf": false,
+      "notes": "Pelindung Jetson khusus robot kiper dengan ventilasi tambahan dan bumper belakang."
+    },
+    {
+      "id": "d-12",
+      "year": "2026",
+      "assembly": "ROOT",
+      "folderPath": "2026/ROBOT_ASSEMBLY.SLDASM",
+      "versionFolder": "V1",
+      "fileType": "SLDASM",
+      "variant": "BASE-ROBOT",
+      "family": "ROBOT_ASSEMBLY",
+      "fileName": "ROBOT_ASSEMBLY.SLDASM",
+      "parentId": null,
+      "designer": "Arvin Mahmud",
+      "date": "2026-07-15",
+      "material": "Aluminium 6061-T6",
+      "status": "Approved",
+      "isCommercial": false,
+      "hasStep": true,
+      "hasDxf": false,
+      "notes": "Assembly puncak robot utama 2026 menggabungkan BODY, HAND, HEAD, dan LEG."
+    }
+  ]
+}
