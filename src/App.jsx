@@ -12,6 +12,7 @@ import {
   validateNaming, computeAutoFix, addFolderNodeImmutable,
   toB64, fromB64
 } from './utils/namingValidator';
+import { designsToCsv, parseCsvToDesigns } from './utils/csvHelper';
 import { TreeNodeView, InspectorPanel } from './components/TreeExplorer';
 import LineageGraphView from './components/LineageGraph';
 import TrackerTableView from './components/TrackerTable';
@@ -621,6 +622,63 @@ export default function App() {
     e.target.value = '';
   };
 
+  const exportCSV = () => {
+    const csv = designsToCsv(yearDesigns);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `RSCUAD_PLM_${activeYear}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    pushToast(`Ekspor CSV (${yearDesigns.length} item) berhasil diunduh.`, 'success');
+  };
+
+  const importCSV = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (isArchived) {
+      pushToast('Tahun ini dalam Mode Arsip (Read-Only).', 'error');
+      e.target.value = '';
+      return;
+    }
+    const r = new FileReader();
+    r.onload = (ev) => {
+      try {
+        const imported = parseCsvToDesigns(ev.target.result, {
+          activeYear,
+          defaultDesigner: appData.masterData.designers[0] || '',
+          defaultMaterial: appData.masterData.materials[0] || ''
+        });
+        if (!imported.length) {
+          pushToast('Tidak ada baris valid yang ditemukan di CSV.', 'error');
+          return;
+        }
+        setAppData(prev => {
+          const designers = new Set(prev.masterData.designers);
+          const materials = new Set(prev.masterData.materials);
+          imported.forEach(item => {
+            if (item.designer) designers.add(item.designer);
+            if (item.material) materials.add(item.material);
+          });
+          return {
+            ...prev,
+            designs: [...prev.designs, ...imported],
+            masterData: {
+              designers: Array.from(designers),
+              materials: Array.from(materials)
+            }
+          };
+        });
+        pushToast(`${imported.length} item desain berhasil diimpor dari CSV.`, 'success');
+      } catch (err) {
+        pushToast(err.message || 'Gagal membaca file CSV.', 'error');
+      }
+    };
+    r.readAsText(file);
+    e.target.value = '';
+  };
+
   // ===========================================================================
   // 7. COMPUTED DASHBOARD METRICS & CHART DATA
   // ===========================================================================
@@ -1070,6 +1128,9 @@ export default function App() {
               setNewMaterialInput={setNewMaterialInput}
               exportJSON={exportJSON}
               importJSON={importJSON}
+              exportCSV={exportCSV}
+              importCSV={importCSV}
+              isArchived={isArchived}
               setConfirmState={setConfirmState}
               isDark={isDark}
               ui={ui}
