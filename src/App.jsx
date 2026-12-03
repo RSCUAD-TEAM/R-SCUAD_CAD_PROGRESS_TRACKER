@@ -1,0 +1,1133 @@
+import React, { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspense } from 'react';
+import {
+  Plus, Search, Sun, Moon, Folder,
+  Lock, Unlock, Undo2, GitBranch, Table as TableIcon, BarChart3,
+  BookOpen, Layers
+} from 'lucide-react';
+import {
+  THEME_KEY, STORAGE_KEY, GH_KEY, PALETTE_KEY,
+  ASM_PALETTES, buildTreeForYear, getSeedData
+} from './data/seed2026';
+import {
+  validateNaming, computeAutoFix, addFolderNodeImmutable,
+  toB64, fromB64
+} from './utils/namingValidator';
+import { TreeNodeView, InspectorPanel } from './components/TreeExplorer';
+import LineageGraphView from './components/LineageGraph';
+import TrackerTableView from './components/TrackerTable';
+const DashboardView = lazy(() => import('./components/DashboardView'));
+const GuideView = lazy(() => import('./components/GuideView'));
+import {
+  DesignFormModal, GithubSyncModal, NewYearModal,
+  ConfirmModal, SingleAutoFixModal, BatchAutoFixModal
+} from './components/Modals';
+
+const Github = ({ size = 16, className = '' }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+    aria-hidden="true"
+  >
+    <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" />
+    <path d="M9 18c-4.51 2-5-2-7-2" />
+  </svg>
+);
+
+export default function App() {
+  // Theme state (Light default)
+  const [theme, setTheme] = useState(() => {
+    try { return localStorage.getItem(THEME_KEY) || 'light'; } catch { return 'light'; }
+  });
+  const isDark = theme === 'dark';
+
+  // Core App Data
+  const [appData, setAppData] = useState(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.designs) && parsed.treesByYear) return parsed;
+      }
+    } catch { }
+    return getSeedData();
+  });
+
+  // GitHub Sync Config (PAT tidak pernah disimpan di source code, hanya di localStorage)
+  const DEFAULT_GH_CONFIG = {
+    owner: 'RSCUAD-TEAM',
+    repo: 'R-SCUAD-BASE-DESIGN',
+    branch: 'main',
+    path: '2026/tracker_data.json',
+    token: ''
+  };
+  const [ghConfig, setGhConfig] = useState(() => {
+    try {
+      const raw = localStorage.getItem(GH_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          owner: parsed.owner || DEFAULT_GH_CONFIG.owner,
+          repo: parsed.repo || DEFAULT_GH_CONFIG.repo,
+          branch: parsed.branch || DEFAULT_GH_CONFIG.branch,
+          path: parsed.path || DEFAULT_GH_CONFIG.path,
+          token: parsed.token || ''
+        };
+      }
+    } catch { }
+    return { ...DEFAULT_GH_CONFIG };
+  });
+  const [ghSyncStatus, setGhSyncStatus] = useState('idle');
+  const autoPulledRef = useRef(false);
+
+  // Palette State for Assembly Progress Chart
+  const [paletteState, setPaletteState] = useState(() => {
+    try {
+      const raw = localStorage.getItem(PALETTE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.preset) return parsed;
+      }
+    } catch { }
+    return { preset: 'industrial', custom: { ...ASM_PALETTES.industrial.light } };
+  });
+  const [showPalettePopover, setShowPalettePopover] = useState(false);
+
+  // Navigation & Filters
+  const [activeYear, setActiveYear] = useState(() => appData.years[0] || '2026');
+  const [activeMainTab, setActiveMainTab] = useState('dashboard');
+  const [activeSubTab, setActiveSubTab] = useState('tree');
+  const [variantFilter, setVariantFilter] = useState('ALL');
+  const [quickSearch, setQuickSearch] = useState('');
+  const [treeSource, setTreeSource] = useState('Template 2026');
+
+  // Tree & Selection State
+  const [expanded, setExpanded] = useState(() => ({
+    '2026': true,
+    '2026/COMPONENT': true,
+    '2026/COMPONENT/BODY': true,
+    '2026/COMPONENT/HAND': true
+  }));
+  const [selectedNodeId, setSelectedNodeId] = useState('2026/COMPONENT/BODY/BODY_ASSEMBLY.SLDASM');
+  const [selectedLineageFamily, setSelectedLineageFamily] = useState('LOWER_ARM');
+
+  // Table Filters
+  const [fltAssembly, setFltAssembly] = useState('ALL');
+  const [fltType, setFltType] = useState('ALL');
+  const [fltStatus, setFltStatus] = useState('ALL');
+  const [fltDesigner, setFltDesigner] = useState('ALL');
+
+  // Modals State
+  const [designModal, setDesignModal] = useState({ open: false, editId: null, preset: {} });
+  const [githubModalOpen, setGithubModalOpen] = useState(false);
+  const [ghLogs, setGhLogs] = useState([{ time: 'READY', msg: 'Siap terhubung ke https://api.github.com ...', type: 'muted' }]);
+  const [newYearModalOpen, setNewYearModalOpen] = useState(false);
+  const [newYearVal, setNewYearVal] = useState('2027');
+  const [confirmState, setConfirmState] = useState({ open: false, title: '', msg: '', onConfirm: null });
+  const [autoFixModal, setAutoFixModal] = useState({ open: false, designId: null, newFileName: '', logAudit: true });
+  const [batchFixModal, setBatchFixModal] = useState({ open: false, logAudit: true });
+
+  // Undo & Toasts
+  const [lastUndoSnapshot, setLastUndoSnapshot] = useState(null);
+  const [toasts, setToasts] = useState([]);
+
+  // Generator State (Tab 3)
+  const [gen, setGen] = useState({
+    type: 'SLDPRT', side: '', pos: '', height: '', name: 'RUBBER_DAMPER', dim: '', ver: 'V1'
+  });
+  const [newDesignerInput, setNewDesignerInput] = useState('');
+  const [newMaterialInput, setNewMaterialInput] = useState('');
+
+  // Persist to localStorage
+  useEffect(() => {
+    try { localStorage.setItem(THEME_KEY, theme); } catch { }
+  }, [theme]);
+
+  useEffect(() => {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); } catch { }
+  }, [appData]);
+
+  useEffect(() => {
+    try { localStorage.setItem(GH_KEY, JSON.stringify(ghConfig)); } catch { }
+  }, [ghConfig]);
+
+  useEffect(() => {
+    try { localStorage.setItem(PALETTE_KEY, JSON.stringify(paletteState)); } catch { }
+  }, [paletteState]);
+
+  // Toast helper
+  const pushToast = useCallback((msg, type = 'info', withUndo = false) => {
+    const id = Date.now() + Math.random();
+    setToasts(prev => [...prev, { id, msg, type, withUndo }]);
+    setTimeout(() => {
+      setToasts(prev => prev.filter(t => t.id !== id));
+    }, withUndo ? 8000 : 2800);
+  }, []);
+
+  // Derived tree & node maps
+  const activeTree = useMemo(
+    () => appData.treesByYear[activeYear] || buildTreeForYear(activeYear),
+    [appData.treesByYear, activeYear]
+  );
+
+  const { flatNodes, nodeMap } = useMemo(() => {
+    const list = [];
+    const map = {};
+    const walk = (n) => {
+      list.push(n);
+      map[n.id] = n;
+      if (n.children) n.children.forEach(walk);
+    };
+    walk(activeTree);
+    return { flatNodes: list, nodeMap: map };
+  }, [activeTree]);
+
+  const isArchived = useMemo(
+    () => (appData.archivedYears || []).includes(activeYear),
+    [appData.archivedYears, activeYear]
+  );
+
+  const yearDesigns = useMemo(
+    () => appData.designs.filter(d => (d.year || '2026') === activeYear),
+    [appData.designs, activeYear]
+  );
+
+  const families = useMemo(
+    () => [...new Set(yearDesigns.map(d => d.family))].sort(),
+    [yearDesigns]
+  );
+
+  const violations = useMemo(() => {
+    return yearDesigns
+      .map(d => ({ d, val: validateNaming(d.fileName, d.fileType, d.folderPath, d.isCommercial) }))
+      .filter(x => !x.val.valid);
+  }, [yearDesigns]);
+
+  // Active Chart Palette
+  const activeAsmPalette = useMemo(() => {
+    if (paletteState.preset === 'custom' && paletteState.custom) return paletteState.custom;
+    const p = ASM_PALETTES[paletteState.preset] || ASM_PALETTES.industrial;
+    return isDark ? p.dark : p.light;
+  }, [paletteState, isDark]);
+
+  // Theme tokens for consistent Swiss Industrial PLM styling
+  const ui = useMemo(() => ({
+    canvas: isDark ? 'bg-[#0E1013] text-[#ECEEF2]' : 'bg-[#F4F5F6] text-[#111418]',
+    surface: isDark ? 'bg-[#15181D]' : 'bg-white',
+    subtle: isDark ? 'bg-[#1C2026]' : 'bg-[#F9FAFB]',
+    hover: isDark ? 'hover:bg-[#1C2026]' : 'hover:bg-[#F3F4F6]',
+    border: isDark ? 'border-[#2A2F38]' : 'border-[#DCDFE4]',
+    borderStrong: isDark ? 'border-[#3B424F]' : 'border-[#BFC5CE]',
+    textSec: isDark ? 'text-[#9CA3AF]' : 'text-[#4E5663]',
+    textMuted: isDark ? 'text-[#6B7280]' : 'text-[#7A828F]',
+    input: isDark
+      ? 'bg-[#15181D] border-[#2A2F38] text-[#ECEEF2] focus:border-[#3B82F6]'
+      : 'bg-white border-[#DCDFE4] text-[#111418] focus:border-[#1D4ED8]',
+    btn: isDark
+      ? 'bg-[#15181D] border-[#2A2F38] text-[#ECEEF2] hover:bg-[#1C2026] hover:border-[#3B424F]'
+      : 'bg-white border-[#DCDFE4] text-[#111418] hover:bg-[#F9FAFB] hover:border-[#BFC5CE]',
+    btnPrimary: isDark
+      ? 'bg-[#3B82F6] border-[#3B82F6] text-white hover:bg-[#2563EB]'
+      : 'bg-[#1D4ED8] border-[#1D4ED8] text-white hover:bg-[#1E40AF]',
+    btnDanger: isDark
+      ? 'bg-[#15181D] border-[#2A2F38] text-[#EF4444] hover:bg-red-500/15 hover:border-[#EF4444]'
+      : 'bg-white border-[#DCDFE4] text-[#B91C1C] hover:bg-red-50 hover:border-[#B91C1C]',
+    accentText: isDark ? 'text-[#3B82F6]' : 'text-[#1D4ED8]',
+    keeperText: isDark ? 'text-[#F59E0B]' : 'text-[#B45309]',
+    validText: isDark ? 'text-[#22C55E]' : 'text-[#15803D]',
+    dangerText: isDark ? 'text-[#EF4444]' : 'text-[#B91C1C]',
+    asmText: isDark ? 'text-[#818CF8]' : 'text-[#4338CA]'
+  }), [isDark]);
+
+  // ===========================================================================
+  // 6. ACTIONS: YEAR, ARCHIVE, CRUD, AUTO-FIX, UNDO, GITHUB
+  // ===========================================================================
+  const switchYear = (y) => {
+    setActiveYear(y);
+    setExpanded({ [y]: true, [`${y}/COMPONENT`]: true });
+    setSelectedNodeId(`${y}/COMPONENT/BODY/BODY_ASSEMBLY.SLDASM`);
+    pushToast(`Beralih ke tahun desain ${y}.`, 'info');
+  };
+
+  const toggleArchiveMode = () => {
+    setAppData(prev => {
+      const list = prev.archivedYears || [];
+      const exists = list.includes(activeYear);
+      const next = exists ? list.filter(y => y !== activeYear) : [...list, activeYear];
+      pushToast(
+        exists ? `Kunci Arsip tahun ${activeYear} dibuka.` : `Tahun ${activeYear} dikunci sebagai Arsip (Read-Only).`,
+        exists ? 'success' : 'info'
+      );
+      return { ...prev, archivedYears: next };
+    });
+  };
+
+  const createNewYear = () => {
+    const y = newYearVal.trim();
+    if (!/^\d{4}$/.test(y)) { pushToast('Masukkan tahun 4 digit (misal 2027).', 'error'); return; }
+    if (appData.years.includes(y)) { pushToast(`Tahun ${y} sudah ada.`, 'error'); return; }
+    setAppData(prev => ({
+      ...prev,
+      years: [...prev.years, y].sort(),
+      treesByYear: { ...prev.treesByYear, [y]: buildTreeForYear(y) }
+    }));
+    setNewYearModalOpen(false);
+    setActiveYear(y);
+    setExpanded({ [y]: true, [`${y}/COMPONENT`]: true });
+    setSelectedNodeId(`${y}/COMPONENT/BODY/BODY_ASSEMBLY.SLDASM`);
+    pushToast(`Struktur ${y}/ berhasil dikloning dari 2026.`, 'success');
+  };
+
+  const handleSaveDesign = (rec) => {
+    setAppData(prev => {
+      const exists = prev.designs.some(x => x.id === rec.id);
+      const designs = exists
+        ? prev.designs.map(x => (x.id === rec.id ? rec : x))
+        : [...prev.designs, rec];
+      return { ...prev, designs };
+    });
+    setSelectedLineageFamily(rec.family);
+    setSelectedNodeId(rec.folderPath);
+    setDesignModal({ open: false, editId: null, preset: {} });
+    pushToast(`${rec.fileName} berhasil disimpan.`, 'success');
+  };
+
+  const handleDeleteDesign = (id) => {
+    const target = appData.designs.find(x => x.id === id);
+    if (!target) return;
+    setConfirmState({
+      open: true,
+      title: `Hapus ${target.fileName}?`,
+      msg: 'Item ini akan dihapus dan tautan tali turunannya akan dilepas.',
+      onConfirm: () => {
+        setAppData(prev => ({
+          ...prev,
+          designs: prev.designs
+            .filter(x => x.id !== id)
+            .map(x => (x.parentId === id ? { ...x, parentId: null } : x))
+        }));
+        pushToast('Item desain dihapus.', 'info');
+      }
+    });
+  };
+
+  // Auto-Fix Single
+  const openAutoFix = (designId) => {
+    if (isArchived) { pushToast('Tahun aktif dalam Mode Arsip (Read-Only).', 'error'); return; }
+    const d = appData.designs.find(x => x.id === designId);
+    if (!d) return;
+    const fix = computeAutoFix(d);
+    setAutoFixModal({ open: true, designId: d.id, newFileName: fix.newFileName, logAudit: true });
+  };
+
+  const applySingleAutoFix = () => {
+    const d = appData.designs.find(x => x.id === autoFixModal.designId);
+    if (!d) return;
+    const fix = computeAutoFix(d);
+    const finalName = autoFixModal.newFileName.trim();
+
+    setLastUndoSnapshot(JSON.stringify({
+      designs: appData.designs,
+      treesByYear: appData.treesByYear,
+      auditLogs: appData.auditLogs || []
+    }));
+
+    setAppData(prev => {
+      const nextDesigns = prev.designs.map(x =>
+        x.id === d.id
+          ? { ...x, fileName: finalName, folderPath: fix.newFolderPath, versionFolder: fix.newVersionFolder }
+          : x
+      );
+      const nextTree = addFolderNodeImmutable(
+        prev.treesByYear[activeYear] || buildTreeForYear(activeYear),
+        fix.newFolderPath, d.assembly, d.variant
+      );
+      const nextLogs = autoFixModal.logAudit
+        ? [
+          ...(prev.auditLogs || []),
+          {
+            id: `af-${Date.now()}`,
+            year: activeYear,
+            timestamp: Date.now(),
+            dateStr: new Date().toISOString().split('T')[0],
+            oldFileName: fix.oldFileName,
+            newFileName: finalName,
+            newFolderPath: fix.newFolderPath
+          }
+        ]
+        : (prev.auditLogs || []);
+      return {
+        ...prev,
+        designs: nextDesigns,
+        treesByYear: { ...prev.treesByYear, [activeYear]: nextTree },
+        auditLogs: nextLogs
+      };
+    });
+
+    setAutoFixModal({ open: false, designId: null, newFileName: '', logAudit: true });
+    pushToast(`${fix.oldFileName} diperbaiki menjadi ${finalName}.`, 'success', true);
+  };
+
+  const applyBatchAutoFix = () => {
+    if (!violations.length) { setBatchFixModal({ open: false, logAudit: true }); return; }
+    setLastUndoSnapshot(JSON.stringify({
+      designs: appData.designs,
+      treesByYear: appData.treesByYear,
+      auditLogs: appData.auditLogs || []
+    }));
+
+    const violationMap = {};
+    violations.forEach(({ d }) => { violationMap[d.id] = computeAutoFix(d); });
+
+    setAppData(prev => {
+      let nextTree = prev.treesByYear[activeYear] || buildTreeForYear(activeYear);
+      const addedLogs = [];
+      const nextDesigns = prev.designs.map((x, idx) => {
+        const fix = violationMap[x.id];
+        if (!fix) return x;
+        nextTree = addFolderNodeImmutable(nextTree, fix.newFolderPath, x.assembly, x.variant);
+        if (batchFixModal.logAudit) {
+          addedLogs.push({
+            id: `af-${Date.now()}-${idx}`,
+            year: activeYear,
+            timestamp: Date.now() + idx,
+            dateStr: new Date().toISOString().split('T')[0],
+            oldFileName: fix.oldFileName,
+            newFileName: fix.newFileName,
+            newFolderPath: fix.newFolderPath
+          });
+        }
+        return { ...x, fileName: fix.newFileName, folderPath: fix.newFolderPath, versionFolder: fix.newVersionFolder };
+      });
+      return {
+        ...prev,
+        designs: nextDesigns,
+        treesByYear: { ...prev.treesByYear, [activeYear]: nextTree },
+        auditLogs: [...(prev.auditLogs || []), ...addedLogs]
+      };
+    });
+
+    setBatchFixModal({ open: false, logAudit: true });
+    pushToast(`${violations.length} pelanggaran penamaan berhasil diperbaiki otomatis.`, 'success', true);
+  };
+
+  const handleUndoAutoFix = () => {
+    if (!lastUndoSnapshot) return;
+    try {
+      const snap = JSON.parse(lastUndoSnapshot);
+      setAppData(prev => ({
+        ...prev,
+        designs: snap.designs,
+        treesByYear: snap.treesByYear,
+        auditLogs: snap.auditLogs
+      }));
+      setLastUndoSnapshot(null);
+      pushToast('Perbaikan otomatis berhasil dibatalkan (Undo).', 'info');
+    } catch { }
+  };
+
+  // GitHub API Helpers
+  const addGhLog = (msg, type = 'info') => {
+    const time = new Date().toLocaleTimeString('id-ID', { hour12: false });
+    setGhLogs(prev => [{ time, msg, type }, ...prev]);
+  };
+
+  const ghHeaders = () => {
+    const h = { Accept: 'application/vnd.github+json' };
+    if (ghConfig.token) h.Authorization = `Bearer ${ghConfig.token}`;
+    return h;
+  };
+
+  const resolveGhTarget = (cfg) => {
+    const rawRepo = (cfg.repo || '').trim();
+    const urlMatch = rawRepo.match(/^https?:\/\/github\.com\/([^/]+)\/([^/#?]+?)(?:\.git)?\/?$/i);
+    if (urlMatch) {
+      return { owner: urlMatch[1], repo: urlMatch[2] };
+    }
+    return { owner: (cfg.owner || '').trim(), repo: rawRepo };
+  };
+
+  const ghScanRepo = async () => {
+    const { owner, repo } = resolveGhTarget(ghConfig);
+    if (!owner || !repo) { addGhLog('Error: Owner dan Repository wajib diisi.', 'err'); return; }
+    addGhLog(`GET /repos/${owner}/${repo}/git/trees/${ghConfig.branch}?recursive=1`);
+    try {
+      const res = await fetch(
+        `https://api.github.com/repos/${owner}/${repo}/git/trees/${encodeURIComponent(ghConfig.branch || 'main')}?recursive=1`,
+        { headers: ghHeaders() }
+      );
+      if (!res.ok) throw new Error(`HTTP ${res.status} — Cek nama repo, branch, atau PAT.`);
+      const data = await res.json();
+      const cadFiles = (data.tree || []).filter(t => t.path.startsWith(`${activeYear}/`) && /\.(SLDPRT|SLDASM)$/i.test(t.path));
+      addGhLog(`Scan selesai: ditemukan ${cadFiles.length} file .SLDPRT/.SLDASM di folder ${activeYear}/`, 'ok');
+      cadFiles.slice(0, 8).forEach(f => addGhLog(`  • ${f.path}`, 'info'));
+      setTreeSource(`GitHub: ${owner}/${repo}`);
+    } catch (err) {
+      addGhLog(`Gagal Scan: ${err.message}`, 'err');
+    }
+  };
+
+  const ghPullData = async ({ silent = false } = {}) => {
+    const { owner, repo } = resolveGhTarget(ghConfig);
+    if (!owner || !repo) {
+      if (!silent) addGhLog('Error: Owner dan Repository wajib diisi.', 'err');
+      return;
+    }
+    const cleanPath = (ghConfig.path || `${activeYear}/tracker_data.json`).replace(/^\/+/, '');
+    setGhSyncStatus('syncing');
+    addGhLog(`${silent ? '[AUTO-PULL] ' : ''}GET /repos/${owner}/${repo}/contents/${cleanPath}`);
+    try {
+      const res = await fetch(
+        `https://api.github.com/repos/${owner}/${repo}/contents/${cleanPath}?ref=${encodeURIComponent(ghConfig.branch || 'main')}`,
+        { headers: ghHeaders() }
+      );
+      if (!res.ok) {
+        if (silent && res.status === 404) {
+          setGhSyncStatus('offline');
+          addGhLog(`Auto-Pull dilewati: ${cleanPath} belum ada di ${owner}/${repo} (HTTP 404).`, 'muted');
+          return;
+        }
+        throw new Error(`HTTP ${res.status} — File tidak ditemukan di repo.`);
+      }
+      const data = await res.json();
+      const parsed = JSON.parse(fromB64(data.content));
+      if (!parsed || !Array.isArray(parsed.designs)) throw new Error('Format JSON tidak valid.');
+      setAppData(parsed);
+      setGhSyncStatus('synced');
+      addGhLog(`${silent ? 'Auto-Pull' : 'Pull'} sukses: ${parsed.designs.length} item desain dimuat.`, 'ok');
+      pushToast(silent ? 'Data disinkronkan otomatis dari GitHub.' : 'Data berhasil di-Pull dari GitHub.', 'success');
+    } catch (err) {
+      setGhSyncStatus(silent ? 'offline' : 'error');
+      addGhLog(`Gagal ${silent ? 'Auto-Pull' : 'Pull'}: ${err.message}`, silent ? 'muted' : 'err');
+    }
+  };
+
+  useEffect(() => {
+    if (autoPulledRef.current) return;
+    autoPulledRef.current = true;
+    ghPullData({ silent: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const ghPushData = async () => {
+    const { owner, repo } = resolveGhTarget(ghConfig);
+    if (!owner || !repo || !ghConfig.token) {
+      addGhLog('Error: Owner, Repo, dan PAT wajib diisi untuk Push.', 'err');
+      return;
+    }
+    const cleanPath = (ghConfig.path || `${activeYear}/tracker_data.json`).replace(/^\/+/, '');
+    const url = `https://api.github.com/repos/${owner}/${repo}/contents/${cleanPath}`;
+    setGhSyncStatus('syncing');
+    addGhLog(`PUT ${url}`);
+    try {
+      let sha;
+      const chk = await fetch(`${url}?ref=${encodeURIComponent(ghConfig.branch || 'main')}`, { headers: ghHeaders() });
+      if (chk.ok) sha = (await chk.json()).sha;
+      const body = {
+        message: `Update R-SCUAD PLM Tracker (${new Date().toISOString().split('T')[0]})`,
+        content: toB64(JSON.stringify(appData, null, 2)),
+        branch: ghConfig.branch || 'main'
+      };
+      if (sha) body.sha = sha;
+      const res = await fetch(url, {
+        method: 'PUT',
+        headers: { ...ghHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      setGhSyncStatus('synced');
+      addGhLog(`Push sukses ke ${cleanPath}.`, 'ok');
+      pushToast('Data berhasil di-Push ke GitHub.', 'success');
+    } catch (err) {
+      setGhSyncStatus('error');
+      addGhLog(`Gagal Push: ${err.message}`, 'err');
+    }
+  };
+
+  // Clipboard & JSON I/O
+  const copyText = (txt, msg) => {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(() => pushToast(msg, 'success')).catch(() => pushToast('Gagal menyalin.', 'error'));
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = txt; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); pushToast(msg, 'success'); } catch { pushToast('Gagal menyalin.', 'error'); }
+      document.body.removeChild(ta);
+    }
+  };
+
+  const exportJSON = () => {
+    const blob = new Blob([JSON.stringify(appData, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `RSCUAD_PLM_${activeYear}.json`; a.click();
+    URL.revokeObjectURL(url);
+    pushToast('Data JSON diunduh.', 'success');
+  };
+
+  const importJSON = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const r = new FileReader();
+    r.onload = (ev) => {
+      try {
+        const p = JSON.parse(ev.target.result);
+        if (p && Array.isArray(p.designs)) {
+          const normalized = {
+            ...p,
+            years: p.years || ['2026'],
+            treesByYear: p.treesByYear || { '2026': buildTreeForYear('2026') }
+          };
+          setAppData(normalized);
+          setActiveYear(normalized.years[0]);
+          pushToast('Data JSON berhasil diimpor.', 'success');
+        } else pushToast('Format JSON tidak valid.', 'error');
+      } catch { pushToast('Gagal membaca JSON.', 'error'); }
+    };
+    r.readAsText(file);
+    e.target.value = '';
+  };
+
+  // ===========================================================================
+  // 7. COMPUTED DASHBOARD METRICS & CHART DATA
+  // ===========================================================================
+  const dashboardMetrics = useMemo(() => {
+    const total = yearDesigns.length;
+    const approved = yearDesigns.filter(d => d.status === 'Approved' || d.status === 'Manufaktur').length;
+    const mfg = yearDesigns.filter(d => d.hasStep || d.hasDxf).length;
+    const compliance = total ? Math.round(((total - violations.length) / total) * 100) : 100;
+
+    const asms = ['BODY', 'HAND', 'HEAD', 'LEG', 'DESIGN_KEEPER', 'ROOT'];
+    const asmData = asms.map(a => ({
+      name: a,
+      final: yearDesigns.filter(d => d.assembly === a && (d.status === 'Approved' || d.status === 'Manufaktur')).length,
+      review: yearDesigns.filter(d => d.assembly === a && d.status === 'Review').length,
+      progress: yearDesigns.filter(d => d.assembly === a && (d.status === 'Revisi' || d.status === 'In Progress')).length,
+      draft: yearDesigns.filter(d => d.assembly === a && d.status === 'Draft').length
+    }));
+
+    const dCount = {};
+    yearDesigns.forEach(d => { dCount[d.designer] = (dCount[d.designer] || 0) + 1; });
+    const designerData = Object.entries(dCount)
+      .sort((a, b) => b[1] - a[1])
+      .map(([name, count]) => ({ name, count }));
+
+    const mKeys = ['2025-11', '2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11'];
+    const mLbls = ['Nov 25', 'Des 25', 'Jan 26', 'Feb 26', 'Mar 26', 'Apr 26', 'Mei 26', 'Jun 26', 'Jul 26', 'Agu 26', 'Sep 26', 'Okt 26', 'Nov 26'];
+    const trendData = mKeys.map((k, idx) => ({
+      month: mLbls[idx],
+      revisi: yearDesigns.filter(d => d.date && d.date.startsWith(k)).length
+    }));
+
+    return { total, approved, mfg, compliance, asmData, designerData, trendData };
+  }, [yearDesigns, violations]);
+
+  // Generator computed output
+  const genOutput = useMemo(() => {
+    const n = (gen.name || 'COMPONENT').toUpperCase().replace(/[^A-Z0-9_-]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
+    const d = (gen.dim || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
+    const parts = [gen.side, gen.pos, gen.height, n].filter(Boolean);
+    if (d && gen.type === 'SLDPRT') parts.push(d);
+    if (gen.type === 'SLDASM' && !n.endsWith('ASSEMBLY')) parts.push('ASSEMBLY');
+    const fileName = `${parts.join('_')}.${gen.type}`;
+    const val = validateNaming(fileName, gen.type, `${activeYear}/COMPONENT/${gen.ver}`, false);
+    return {
+      fileName,
+      path: `R-SCUAD-BASE-DESIGN/${activeYear}/COMPONENT/.../${gen.ver}/${fileName}`,
+      valid: val.valid
+    };
+  }, [gen, activeYear]);
+
+  // ===========================================================================
+  // 8. RENDER
+  // ===========================================================================
+  return (
+    <div className={`min-h-screen flex flex-col text-[13px] leading-snug antialiased ${ui.canvas}`}>
+      {/* ==================== TOP WORKBENCH HEADER ==================== */}
+      <header className={`sticky top-0 z-40 border-b ${ui.surface} ${ui.border}`}>
+        <div className="max-w-[1520px] mx-auto px-3 sm:px-4 min-h-[52px] flex items-center justify-between gap-2 sm:gap-3 flex-wrap">
+          {/* Left: Brand + Breadcrumb + Year + Archive */}
+          <div className="flex items-center gap-2.5 flex-wrap py-1.5">
+            <div className="inline-flex items-center gap-2 font-bold text-[13px] tracking-tight">
+              <span className={`w-[22px] h-[22px] rounded-[2px] inline-flex items-center justify-center font-mono text-[11px] font-semibold ${isDark ? 'bg-[#ECEEF2] text-[#0E1013]' : 'bg-[#111418] text-white'}`}>
+                RS
+              </span>
+              <span>R-SCUAD CAD</span>
+            </div>
+            <span className={`w-px h-5 ${isDark ? 'bg-[#2A2F38]' : 'bg-[#DCDFE4]'}`} />
+            <div className={`inline-flex items-center gap-1.5 font-mono text-[12px] ${ui.textSec}`}>
+              <span>R-SCUAD-BASE-DESIGN /</span>
+              <select
+                value={activeYear}
+                onChange={(e) => switchYear(e.target.value)}
+                className={`font-mono text-[12px] font-semibold rounded-[4px] border px-1.5 py-0.5 cursor-pointer outline-none ${ui.input}`}
+              >
+                {appData.years.map(y => (
+                  <option key={y} value={y}>
+                    {y}{(appData.archivedYears || []).includes(y) ? ' [ARSIP]' : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <button
+              onClick={() => {
+                const maxY = Math.max(...appData.years.map(y => parseInt(y, 10) || 2026));
+                setNewYearVal(String(maxY + 1));
+                setNewYearModalOpen(true);
+              }}
+              className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded-[4px] border transition ${ui.btn}`}
+            >
+              + Tahun Baru
+            </button>
+            <button
+              onClick={toggleArchiveMode}
+              className={`inline-flex items-center gap-1.5 px-2 py-1 text-[11px] font-semibold rounded-[4px] border transition ${isArchived
+                ? (isDark ? 'bg-amber-500/15 border-amber-500 text-amber-400' : 'bg-amber-100 border-amber-600 text-amber-800')
+                : ui.btn
+                }`}
+            >
+              {isArchived ? <Lock size={12} /> : <Unlock size={12} />}
+              <span>{isArchived ? 'Arsip (Read-Only)' : 'Kunci Arsip'}</span>
+            </button>
+          </div>
+
+          {/* Center: 3-Tab Navigation */}
+          <nav className="order-3 lg:order-none w-full lg:w-auto flex items-stretch h-[44px] lg:h-[52px] gap-1 overflow-x-auto scrollbar-none border-t lg:border-t-0 border-inherit" aria-label="Navigasi Utama">
+            {[
+              { id: 'tracker', label: 'Tracker Perkembangan', icon: Layers },
+              { id: 'dashboard', label: 'Dashboard', icon: BarChart3 },
+              { id: 'guide', label: 'Panduan & Data Diperlukan', icon: BookOpen }
+            ].map(tab => {
+              const Icon = tab.icon;
+              const active = activeMainTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveMainTab(tab.id)}
+                  className={`shrink-0 px-3 inline-flex items-center gap-1.5 text-[13px] border-b-2 transition whitespace-nowrap ${active
+                    ? (isDark ? 'border-[#3B82F6] text-[#3B82F6] font-semibold' : 'border-[#1D4ED8] text-[#1D4ED8] font-semibold')
+                    : `border-transparent ${ui.textSec} hover:text-current font-medium`
+                    }`}
+                >
+                  <Icon size={14} />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Right: Actions */}
+          <div className="flex items-center gap-1.5 py-1.5">
+            <button
+              disabled={isArchived}
+              onClick={() => setDesignModal({ open: true, editId: null, preset: {} })}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold rounded-[4px] border transition disabled:opacity-45 disabled:pointer-events-none ${ui.btnPrimary}`}
+            >
+              <Plus size={14} />
+              <span>Desain Baru</span>
+            </button>
+            <button
+              onClick={() => setGithubModalOpen(true)}
+              title={
+                ghSyncStatus === 'synced' ? 'Tersinkron dengan GitHub'
+                  : ghSyncStatus === 'syncing' ? 'Sedang menyinkronkan dengan GitHub...'
+                    : ghSyncStatus === 'error' ? 'Gagal sinkronisasi GitHub'
+                      : ghSyncStatus === 'offline' ? 'Lokal (file JSON belum ada di repo / offline)'
+                        : 'Konfigurasi GitHub Sync'
+              }
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold rounded-[4px] border transition ${ui.btn}`}
+            >
+              <span className={`w-2 h-2 rounded-full shrink-0 ${ghSyncStatus === 'synced' ? 'bg-green-500'
+                : ghSyncStatus === 'syncing' ? 'bg-blue-500 animate-pulse'
+                  : ghSyncStatus === 'error' ? 'bg-red-500'
+                    : ghSyncStatus === 'offline' ? 'bg-amber-500'
+                      : 'bg-zinc-400'
+                }`} />
+              <Github size={14} />
+              <span className="max-w-[160px] truncate">
+                {ghSyncStatus === 'syncing'
+                  ? 'Sinkronisasi...'
+                  : (() => {
+                    const t = resolveGhTarget(ghConfig);
+                    return t.owner && t.repo ? `${t.owner}/${t.repo}` : 'GitHub Sync';
+                  })()}
+              </span>
+            </button>
+            <button
+              onClick={() => setTheme(isDark ? 'light' : 'dark')}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold rounded-[4px] border transition ${ui.btn}`}
+              title="Ganti Mode Terang / Gelap"
+            >
+              {isDark ? <Sun size={14} /> : <Moon size={14} />}
+              <span>{isDark ? 'Terang' : 'Gelap'}</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Archive Read-Only Banner */}
+      {isArchived && (
+        <div className={`border-b px-4 py-1.5 text-[12px] ${isDark ? 'bg-amber-500/15 border-amber-500 text-amber-300' : 'bg-amber-100 border-amber-600 text-amber-900'}`}>
+          <div className="max-w-[1520px] mx-auto flex items-center justify-between gap-3">
+            <span>
+              <strong>Mode Arsip (Read-Only):</strong> Folder tahun <span className="font-mono font-semibold">{activeYear}</span> dikunci sesuai Aturan Global #4 agar riwayat desain tidak berubah.
+            </span>
+            <button onClick={toggleArchiveMode} className={`px-2 py-0.5 text-[11px] font-semibold rounded-[4px] border ${ui.btn}`}>
+              Buka Kunci
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== MAIN WORKSPACE ==================== */}
+      <main className="flex-1 max-w-[1520px] w-full mx-auto p-3 sm:p-4">
+        {/* ================= TAB 1: TRACKER PERKEMBANGAN ================= */}
+        {activeMainTab === 'tracker' && (
+          <div>
+            {/* Sub-Toolbar */}
+            <div className={`flex items-center justify-between gap-2.5 flex-wrap mb-3 px-2.5 sm:px-3 py-2 rounded-[4px] border ${ui.surface} ${ui.border}`}>
+              <div className={`w-full lg:w-auto flex overflow-x-auto scrollbar-none rounded-[4px] border ${ui.subtle} ${ui.border}`}>
+                {[
+                  { id: 'tree', label: '1. Struktur Assembly', icon: Folder },
+                  { id: 'lineage', label: '2. Alur Versi (Tali)', icon: GitBranch },
+                  { id: 'table', label: '3. Tabel Tracker', icon: TableIcon }
+                ].map((s, i) => {
+                  const Icon = s.icon;
+                  const active = activeSubTab === s.id;
+                  return (
+                    <button
+                      key={s.id}
+                      onClick={() => setActiveSubTab(s.id)}
+                      className={`shrink-0 px-3 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 text-[12px] inline-flex items-center gap-1.5 whitespace-nowrap transition ${i > 0 ? `border-l ${ui.border}` : ''} ${active ? `${ui.surface} ${ui.accentText} font-semibold` : `${ui.textSec} font-medium`
+                        }`}
+                    >
+                      <Icon size={13} />
+                      <span>{s.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="w-full lg:w-auto flex items-center gap-2 flex-wrap">
+                <div className="relative w-full sm:w-56">
+                  <Search size={13} className={`absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${ui.textMuted}`} />
+                  <input
+                    type="text"
+                    value={quickSearch}
+                    onChange={(e) => setQuickSearch(e.target.value)}
+                    placeholder="Cari part, assembly, desainer..."
+                    className={`w-full pl-8 pr-2.5 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 text-[12px] rounded-[4px] border outline-none ${ui.input}`}
+                  />
+                </div>
+                <div className={`w-full sm:w-auto flex overflow-x-auto scrollbar-none rounded-[4px] border ${ui.subtle} ${ui.border}`}>
+                  {['ALL', 'BASE-ROBOT', 'BASE-ROBOT-KEEPER'].map((v, i) => (
+                    <button
+                      key={v}
+                      onClick={() => setVariantFilter(v)}
+                      className={`flex-1 sm:flex-initial shrink-0 px-3 sm:px-2.5 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 text-[11px] font-mono whitespace-nowrap transition ${i > 0 ? `border-l ${ui.border}` : ''} ${variantFilter === v ? `${ui.surface} ${ui.accentText} font-semibold` : ui.textSec
+                        }`}
+                    >
+                      {v === 'ALL' ? 'Semua' : v}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* VIEW 1A: STRUKTUR ASSEMBLY (SPLIT PANE) */}
+            {activeSubTab === 'tree' && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+                {/* Left Pane: Tree Explorer (7 cols) */}
+                <div className={`lg:col-span-7 rounded-[4px] border overflow-hidden ${ui.surface} ${ui.border}`}>
+                  <div className={`px-3.5 py-2.5 border-b flex items-center justify-between gap-2 flex-wrap ${ui.subtle} ${ui.border}`}>
+                    <div className="inline-flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wider">
+                      <Folder size={14} />
+                      <span>Hierarki <span className="font-mono">R-SCUAD-BASE-DESIGN/{activeYear}</span></span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className={`px-1.5 py-0.5 rounded-[2px] border font-mono text-[10px] font-semibold ${ui.subtle} ${ui.border} ${ui.textSec}`}>
+                        {treeSource}
+                      </span>
+                      <button
+                        onClick={() => {
+                          const all = {};
+                          flatNodes.forEach(n => { if (n.children?.length) all[n.id] = true; });
+                          setExpanded(all);
+                        }}
+                        className={`px-2 py-0.5 text-[11px] font-semibold rounded-[4px] border ${ui.btn}`}
+                      >
+                        Expand All
+                      </button>
+                      <button
+                        onClick={() => setExpanded({ [activeYear]: true })}
+                        className={`px-2 py-0.5 text-[11px] font-semibold rounded-[4px] border ${ui.btn}`}
+                      >
+                        Collapse All
+                      </button>
+                    </div>
+                  </div>
+                  <div className="p-3 max-h-[calc(100vh-215px)] min-h-[460px] overflow-auto">
+                    <TreeNodeView
+                      node={activeTree}
+                      quickSearch={quickSearch.trim().toLowerCase()}
+                      variantFilter={variantFilter}
+                      expanded={expanded}
+                      selectedNodeId={selectedNodeId}
+                      yearDesigns={yearDesigns}
+                      onToggle={(id) => setExpanded(prev => ({ ...prev, [id]: !prev[id] }))}
+                      onSelect={setSelectedNodeId}
+                      isDark={isDark}
+                      ui={ui}
+                    />
+                  </div>
+                </div>
+
+                {/* Right Pane: Inspector Properti CAD (5 cols) */}
+                <div className={`lg:col-span-5 lg:sticky lg:top-[68px] rounded-[4px] border overflow-hidden ${ui.surface} ${ui.border}`}>
+                  <InspectorPanel
+                    node={nodeMap[selectedNodeId] || flatNodes[0]}
+                    yearDesigns={yearDesigns}
+                    isArchived={isArchived}
+                    ghConfig={ghConfig}
+                    isDark={isDark}
+                    ui={ui}
+                    onAddHere={(preset) => setDesignModal({ open: true, editId: null, preset })}
+                    onEdit={(editId) => setDesignModal({ open: true, editId, preset: {} })}
+                    onAutoFix={openAutoFix}
+                    onJumpLineage={(fam) => { setSelectedLineageFamily(fam); setActiveSubTab('lineage'); }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* VIEW 1B: ALUR VERSI DESAIN (TALI SVG) */}
+            {activeSubTab === 'lineage' && (
+              <LineageGraphView
+                yearDesigns={yearDesigns}
+                families={families}
+                selectedFamily={selectedLineageFamily}
+                onSelectFamily={setSelectedLineageFamily}
+                variantFilter={variantFilter}
+                isArchived={isArchived}
+                isDark={isDark}
+                ui={ui}
+                onAddVersion={(preset) => setDesignModal({ open: true, editId: null, preset })}
+                onEdit={(editId) => setDesignModal({ open: true, editId, preset: {} })}
+                onDelete={handleDeleteDesign}
+              />
+            )}
+
+            {/* VIEW 1C: TABEL TRACKER */}
+            {activeSubTab === 'table' && (
+              <div className={`rounded-[4px] border overflow-hidden ${ui.surface} ${ui.border}`}>
+                <div className={`grid grid-cols-2 md:grid-cols-4 gap-2 px-3.5 py-2.5 border-b ${ui.subtle} ${ui.border}`}>
+                  <select value={fltAssembly} onChange={(e) => setFltAssembly(e.target.value)} className={`px-2 py-1.5 text-[12px] rounded-[4px] border outline-none ${ui.input}`}>
+                    <option value="ALL">Assembly: Semua</option>
+                    {['ROOT', 'BODY', 'HAND', 'HEAD', 'LEG', 'DESIGN_KEEPER'].map(a => <option key={a} value={a}>{a}</option>)}
+                  </select>
+                  <select value={fltType} onChange={(e) => setFltType(e.target.value)} className={`px-2 py-1.5 text-[12px] rounded-[4px] border outline-none ${ui.input}`}>
+                    <option value="ALL">Tipe: Semua</option>
+                    <option value="SLDASM">.SLDASM</option>
+                    <option value="SLDPRT">.SLDPRT</option>
+                  </select>
+                  <select value={fltStatus} onChange={(e) => setFltStatus(e.target.value)} className={`px-2 py-1.5 text-[12px] rounded-[4px] border outline-none ${ui.input}`}>
+                    <option value="ALL">Status: Semua</option>
+                    {['Draft', 'Review', 'Revisi', 'Approved', 'Manufaktur'].map(s => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                  <select value={fltDesigner} onChange={(e) => setFltDesigner(e.target.value)} className={`px-2 py-1.5 text-[12px] rounded-[4px] border outline-none ${ui.input}`}>
+                    <option value="ALL">Desainer: Semua</option>
+                    {appData.masterData.designers.map(d => <option key={d} value={d}>{d}</option>)}
+                  </select>
+                </div>
+
+                <TrackerTableView
+                  yearDesigns={yearDesigns}
+                  variantFilter={variantFilter}
+                  fltAssembly={fltAssembly}
+                  fltType={fltType}
+                  fltStatus={fltStatus}
+                  fltDesigner={fltDesigner}
+                  quickSearch={quickSearch.trim().toLowerCase()}
+                  isArchived={isArchived}
+                  isDark={isDark}
+                  ui={ui}
+                  onContinue={(d) => setDesignModal({
+                    open: true, editId: null,
+                    preset: { family: d.family, parentId: d.id, folderPath: d.folderPath, fileType: d.fileType, variant: d.variant }
+                  })}
+                  onEdit={(editId) => setDesignModal({ open: true, editId, preset: {} })}
+                  onDelete={handleDeleteDesign}
+                  onJumpLineage={(fam) => { setSelectedLineageFamily(fam); setActiveSubTab('lineage'); }}
+                />
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ================= TAB 2: DASHBOARD ================= */}
+        {activeMainTab === 'dashboard' && (
+          <Suspense fallback={<div className={`p-6 text-center text-[12px] ${ui.textSec}`}>Memuat Dashboard...</div>}>
+            <DashboardView
+              activeYear={activeYear}
+              dashboardMetrics={dashboardMetrics}
+              families={families}
+              violations={violations}
+              yearDesigns={yearDesigns}
+              appData={appData}
+              activeAsmPalette={activeAsmPalette}
+              paletteState={paletteState}
+              setPaletteState={setPaletteState}
+              showPalettePopover={showPalettePopover}
+              setShowPalettePopover={setShowPalettePopover}
+              isArchived={isArchived}
+              isDark={isDark}
+              ui={ui}
+              openAutoFix={openAutoFix}
+              setBatchFixModal={setBatchFixModal}
+              onJumpToLineage={(fam) => {
+                setSelectedLineageFamily(fam);
+                setActiveMainTab('tracker');
+                setActiveSubTab('lineage');
+              }}
+              pushToast={pushToast}
+            />
+          </Suspense>
+        )}
+
+        {/* ================= TAB 3: PANDUAN & DATA DIPERLUKAN ================= */}
+        {activeMainTab === 'guide' && (
+          <Suspense fallback={<div className={`p-6 text-center text-[12px] ${ui.textSec}`}>Memuat Panduan...</div>}>
+            <GuideView
+              gen={gen}
+              setGen={setGen}
+              genOutput={genOutput}
+              copyText={copyText}
+              appData={appData}
+              setAppData={setAppData}
+              setActiveYear={setActiveYear}
+              newDesignerInput={newDesignerInput}
+              setNewDesignerInput={setNewDesignerInput}
+              newMaterialInput={newMaterialInput}
+              setNewMaterialInput={setNewMaterialInput}
+              exportJSON={exportJSON}
+              importJSON={importJSON}
+              setConfirmState={setConfirmState}
+              isDark={isDark}
+              ui={ui}
+              pushToast={pushToast}
+            />
+          </Suspense>
+        )}
+      </main>
+
+      {/* ==================== MODALS ==================== */}
+      {designModal.open && (
+        <DesignFormModal
+          editDesign={designModal.editId ? appData.designs.find(x => x.id === designModal.editId) : null}
+          preset={designModal.preset}
+          activeYear={activeYear}
+          flatNodes={flatNodes}
+          nodeMap={nodeMap}
+          yearDesigns={yearDesigns}
+          families={families}
+          masterData={appData.masterData}
+          isDark={isDark}
+          ui={ui}
+          onClose={() => setDesignModal({ open: false, editId: null, preset: {} })}
+          onSave={handleSaveDesign}
+        />
+      )}
+
+      {githubModalOpen && (
+        <GithubSyncModal
+          ghConfig={ghConfig}
+          setGhConfig={setGhConfig}
+          ghLogs={ghLogs}
+          setGhLogs={setGhLogs}
+          addGhLog={addGhLog}
+          ghScanRepo={ghScanRepo}
+          ghPullData={ghPullData}
+          ghPushData={ghPushData}
+          pushToast={pushToast}
+          ui={ui}
+          onClose={() => setGithubModalOpen(false)}
+        />
+      )}
+
+      {newYearModalOpen && (
+        <NewYearModal
+          newYearVal={newYearVal}
+          setNewYearVal={setNewYearVal}
+          onCreate={createNewYear}
+          onClose={() => setNewYearModalOpen(false)}
+          ui={ui}
+        />
+      )}
+
+      {confirmState.open && (
+        <ConfirmModal
+          confirmState={confirmState}
+          onClose={() => setConfirmState({ open: false, title: '', msg: '', onConfirm: null })}
+          ui={ui}
+        />
+      )}
+
+      {autoFixModal.open && (
+        <SingleAutoFixModal
+          design={appData.designs.find(x => x.id === autoFixModal.designId)}
+          autoFixModal={autoFixModal}
+          setAutoFixModal={setAutoFixModal}
+          onEditManual={(id) => {
+            setAutoFixModal({ open: false, designId: null, newFileName: '', logAudit: true });
+            setDesignModal({ open: true, editId: id, preset: {} });
+          }}
+          onApply={applySingleAutoFix}
+          isDark={isDark}
+          ui={ui}
+        />
+      )}
+
+      {batchFixModal.open && (
+        <BatchAutoFixModal
+          violations={violations}
+          batchFixModal={batchFixModal}
+          setBatchFixModal={setBatchFixModal}
+          onApply={applyBatchAutoFix}
+          isDark={isDark}
+          ui={ui}
+        />
+      )}
+
+      {/* ==================== TOAST STACK ==================== */}
+      <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-1.5 pointer-events-none">
+        {toasts.map(t => (
+          <div
+            key={t.id}
+            className={`pointer-events-auto px-3 py-2 rounded-[4px] border border-l-[3px] shadow-lg text-[12px] font-medium flex items-center gap-2.5 ${ui.surface} ${ui.borderStrong} ${t.type === 'success' ? 'border-l-green-600' : t.type === 'error' ? 'border-l-red-600' : 'border-l-blue-600'
+              }`}
+          >
+            <span>{t.msg}</span>
+            {t.withUndo && lastUndoSnapshot && (
+              <button
+                onClick={() => {
+                  handleUndoAutoFix();
+                  setToasts(prev => prev.filter(x => x.id !== t.id));
+                }}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-[2px] border ${isDark ? 'border-blue-500 text-blue-400 bg-blue-500/15 hover:bg-blue-500 hover:text-white' : 'border-blue-700 text-blue-700 bg-blue-50 hover:bg-blue-700 hover:text-white'
+                  }`}
+              >
+                <Undo2 size={11} /> Batalkan (Undo)
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

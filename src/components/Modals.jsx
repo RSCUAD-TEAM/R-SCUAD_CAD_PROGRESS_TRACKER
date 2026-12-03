@@ -1,0 +1,446 @@
+import React, { useState, useMemo } from 'react';
+import { X } from 'lucide-react';
+import { validateNaming, computeAutoFix } from '../utils/namingValidator';
+
+export function ModalShell({ title, small, onClose, footer, children, ui }) {
+  return (
+    <div className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto">
+      <div className={`w-full ${small ? 'max-w-[420px]' : 'max-w-[650px]'} max-h-[92vh] flex flex-col rounded-[4px] border shadow-2xl overflow-hidden my-auto ${ui.surface} ${ui.borderStrong}`}>
+        <div className={`px-3 sm:px-4 py-3 border-b flex items-center justify-between gap-2 shrink-0 ${ui.subtle} ${ui.border}`}>
+          <span className="text-[13px] font-bold leading-snug">{title}</span>
+          <button onClick={onClose} className={`shrink-0 inline-flex items-center gap-1 px-2 py-1 sm:py-0.5 text-[11px] font-semibold rounded-[4px] border ${ui.btn}`}>
+            <X size={12} /> Tutup
+          </button>
+        </div>
+        <div className="p-3 sm:p-4 flex-1 overflow-y-auto flex flex-col gap-3">{children}</div>
+        {footer && (
+          <div className={`px-3 sm:px-4 py-2.5 border-t flex items-center justify-end gap-2 flex-wrap shrink-0 ${ui.subtle} ${ui.border}`}>
+            {footer}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function DesignFormModal({ editDesign, preset, activeYear, flatNodes, nodeMap, yearDesigns, families, masterData, isDark, ui, onClose, onSave }) {
+  const [form, setForm] = useState(() => {
+    if (editDesign) return { ...editDesign };
+    const fam = (preset.family || '').toUpperCase();
+    const count = fam ? yearDesigns.filter(x => x.family === fam).length : 0;
+    const fType = preset.fileType || 'SLDPRT';
+    return {
+      id: '',
+      year: activeYear,
+      folderPath: (preset.folderPath && nodeMap[preset.folderPath]) ? preset.folderPath : (flatNodes[0]?.id || `${activeYear}`),
+      versionFolder: fam ? `V${count + 1}` : 'V1',
+      fileType: fType,
+      variant: preset.variant || 'BASE-ROBOT',
+      family: fam,
+      fileName: fam ? `${fam}.${fType}` : '',
+      parentId: preset.parentId || '',
+      designer: masterData.designers[0] || '',
+      date: new Date().toISOString().split('T')[0],
+      material: masterData.materials[0] || '',
+      status: 'Draft',
+      isCommercial: false,
+      hasStep: false,
+      hasDxf: false,
+      notes: ''
+    };
+  });
+
+  const val = useMemo(
+    () => validateNaming(form.fileName, form.fileType, form.folderPath, form.isCommercial),
+    [form.fileName, form.fileType, form.folderPath, form.isCommercial]
+  );
+
+  const parentOptions = useMemo(() => {
+    const norm = (form.family || '').trim().toUpperCase();
+    return yearDesigns.filter(d => d.family === norm && d.id !== form.id);
+  }, [yearDesigns, form.family, form.id]);
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const node = nodeMap[form.folderPath];
+    onSave({
+      ...form,
+      id: form.id || `d-${Date.now()}`,
+      year: activeYear,
+      assembly: node ? node.assembly : 'ROOT',
+      versionFolder: form.versionFolder.trim().toUpperCase(),
+      family: form.family.trim().toUpperCase().replace(/\s+/g, '_'),
+      fileName: form.fileName.trim(),
+      parentId: form.parentId || null,
+      notes: form.notes.trim()
+    });
+  };
+
+  return (
+    <ModalShell
+      title={editDesign ? `Edit Desain: ${editDesign.fileName}` : `Tambah Desain Baru (${activeYear})`}
+      onClose={onClose}
+      ui={ui}
+    >
+      <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Nama File (Tanpa _V) *</label>
+            <input required value={form.fileName} onChange={(e) => setForm({ ...form, fileName: e.target.value })} placeholder="L_LOWER_ARM.SLDPRT" className={`w-full px-2.5 py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`} />
+          </div>
+          <div>
+            <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Tipe File *</label>
+            <select value={form.fileType} onChange={(e) => setForm({ ...form, fileType: e.target.value })} className={`w-full px-2.5 py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`}>
+              <option value="SLDPRT">.SLDPRT (Part)</option>
+              <option value="SLDASM">.SLDASM (Assembly)</option>
+            </select>
+          </div>
+        </div>
+
+        <div className={`p-2 rounded-[4px] border text-[11.5px] ${
+          val.valid
+            ? (isDark ? 'bg-green-500/15 border-green-500 text-green-300' : 'bg-green-50 border-green-600 text-green-800')
+            : (isDark ? 'bg-red-500/15 border-red-500 text-red-300' : 'bg-red-50 border-red-600 text-red-800')
+        }`}>
+          {val.valid ? 'Valid: Nama file memenuhi Aturan Penamaan Global R-SCUAD.' : <><strong>Pelanggaran Aturan Global:</strong> {val.errors.join(' ')}</>}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Keluarga Part / Assembly (Untuk Tali) *</label>
+            <input required list="fam-datalist" value={form.family} onChange={(e) => setForm({ ...form, family: e.target.value })} placeholder="LOWER_ARM" className={`w-full px-2.5 py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`} />
+            <datalist id="fam-datalist">{families.map(f => <option key={f} value={f} />)}</datalist>
+          </div>
+          <div>
+            <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Folder Versi *</label>
+            <input required value={form.versionFolder} onChange={(e) => setForm({ ...form, versionFolder: e.target.value })} placeholder="V1 / V2 / KEEPER" className={`w-full px-2.5 py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`} />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Folder Path *</label>
+            <select value={form.folderPath} onChange={(e) => setForm({ ...form, folderPath: e.target.value })} className={`w-full px-2.5 py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`}>
+              {flatNodes.map(n => <option key={n.id} value={n.id}>{n.id}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Induk / Tali Dari</label>
+            <select value={form.parentId || ''} onChange={(e) => setForm({ ...form, parentId: e.target.value })} className={`w-full px-2.5 py-1.5 text-[12px] rounded-[4px] border outline-none ${ui.input}`}>
+              <option value="">— Desain Awal (Tanpa Induk) —</option>
+              {parentOptions.map(d => <option key={d.id} value={d.id}>{d.versionFolder}/ — {d.fileName} ({d.designer})</option>)}
+            </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Varian Robot *</label>
+            <select value={form.variant} onChange={(e) => setForm({ ...form, variant: e.target.value })} className={`w-full px-2.5 py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`}>
+              <option value="BASE-ROBOT">BASE-ROBOT</option>
+              <option value="BASE-ROBOT-KEEPER">BASE-ROBOT-KEEPER</option>
+            </select>
+          </div>
+          <div>
+            <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Status *</label>
+            <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })} className={`w-full px-2.5 py-1.5 text-[12px] rounded-[4px] border outline-none ${ui.input}`}>
+              {['Draft', 'Review', 'Revisi', 'Approved', 'Manufaktur'].map(s => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Desainer *</label>
+            <select value={form.designer} onChange={(e) => setForm({ ...form, designer: e.target.value })} className={`w-full px-2.5 py-1.5 text-[12px] rounded-[4px] border outline-none ${ui.input}`}>
+              {masterData.designers.map(d => <option key={d} value={d}>{d}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Tanggal *</label>
+            <input type="date" required value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} className={`w-full px-2.5 py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`} />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Material *</label>
+            <select value={form.material} onChange={(e) => setForm({ ...form, material: e.target.value })} className={`w-full px-2.5 py-1.5 text-[12px] rounded-[4px] border outline-none ${ui.input}`}>
+              {masterData.materials.map(m => <option key={m} value={m}>{m}</option>)}
+            </select>
+          </div>
+          <div className="flex flex-col justify-end gap-1.5 pb-1">
+            <label className="inline-flex items-center gap-1.5 text-[12px] cursor-pointer">
+              <input type="checkbox" checked={!!form.isCommercial} onChange={(e) => setForm({ ...form, isCommercial: e.target.checked })} />
+              <span>Komponen Komersial (MX-28, HN07-N101)</span>
+            </label>
+            <div className="flex items-center gap-4 font-mono text-[12px]">
+              <label className="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" checked={!!form.hasStep} onChange={(e) => setForm({ ...form, hasStep: e.target.checked })} /> .STEP</label>
+              <label className="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" checked={!!form.hasDxf} onChange={(e) => setForm({ ...form, hasDxf: e.target.checked })} /> .DXF</label>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Catatan Revisi / Changelog *</label>
+          <textarea required rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Jelaskan perubahan geometri, mate, toleransi, atau bobot..." className={`w-full px-2.5 py-1.5 text-[12px] rounded-[4px] border outline-none ${ui.input}`} />
+        </div>
+
+        <div className={`pt-3 border-t flex items-center justify-end gap-2 ${ui.border}`}>
+          <button type="button" onClick={onClose} className={`px-3 py-1.5 text-[12px] font-semibold rounded-[4px] border ${ui.btn}`}>Batal</button>
+          <button type="submit" className={`px-3 py-1.5 text-[12px] font-semibold rounded-[4px] border ${ui.btnPrimary}`}>Simpan Desain</button>
+        </div>
+      </form>
+    </ModalShell>
+  );
+}
+
+export function GithubSyncModal({
+  ghConfig,
+  setGhConfig,
+  ghLogs,
+  setGhLogs,
+  addGhLog,
+  ghScanRepo,
+  ghPullData,
+  ghPushData,
+  pushToast,
+  ui,
+  onClose
+}) {
+  return (
+    <ModalShell title="GitHub Sync — Live REST API" onClose={onClose} ui={ui}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div>
+          <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Owner / Organisasi *</label>
+          <input value={ghConfig.owner} onChange={(e) => setGhConfig({ ...ghConfig, owner: e.target.value })} placeholder="r-scuad" className={`w-full px-2.5 py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`} />
+        </div>
+        <div>
+          <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Nama Repository *</label>
+          <input value={ghConfig.repo} onChange={(e) => setGhConfig({ ...ghConfig, repo: e.target.value })} placeholder="R-SCUAD-BASE-DESIGN" className={`w-full px-2.5 py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`} />
+        </div>
+        <div>
+          <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Branch</label>
+          <input value={ghConfig.branch} onChange={(e) => setGhConfig({ ...ghConfig, branch: e.target.value })} className={`w-full px-2.5 py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`} />
+        </div>
+        <div>
+          <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Path File Tracker JSON</label>
+          <input value={ghConfig.path} onChange={(e) => setGhConfig({ ...ghConfig, path: e.target.value })} className={`w-full px-2.5 py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`} />
+        </div>
+      </div>
+      <div>
+        <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Personal Access Token (Opsional untuk Read publik, Wajib untuk Push)</label>
+        <input type="password" value={ghConfig.token} onChange={(e) => setGhConfig({ ...ghConfig, token: e.target.value })} placeholder="ghp_... / github_pat_..." className={`w-full px-2.5 py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`} />
+      </div>
+      <div className="flex items-center gap-2 flex-wrap pt-1">
+        <button onClick={() => { addGhLog(`Konfigurasi disimpan: ${ghConfig.owner}/${ghConfig.repo}@${ghConfig.branch}`, 'ok'); pushToast('Konfigurasi GitHub disimpan.', 'success'); }} className={`px-2.5 py-1.5 text-[12px] font-semibold rounded-[4px] border ${ui.btn}`}>Simpan Konfigurasi</button>
+        <button onClick={ghScanRepo} className={`px-2.5 py-1.5 text-[12px] font-semibold rounded-[4px] border ${ui.btn}`}>1. Scan Struktur Repo</button>
+        <button onClick={ghPullData} className={`px-2.5 py-1.5 text-[12px] font-semibold rounded-[4px] border ${ui.btn}`}>2. Pull Data JSON</button>
+        <button onClick={ghPushData} className={`px-2.5 py-1.5 text-[12px] font-semibold rounded-[4px] border ${ui.btnPrimary}`}>3. Push Data JSON</button>
+      </div>
+      <div>
+        <div className="flex items-center justify-between mb-1">
+          <span className={`text-[11px] font-semibold ${ui.textSec}`}>Console Log API</span>
+          <button onClick={() => setGhLogs([])} className={`px-2 py-0.5 text-[10px] font-semibold rounded-[4px] border ${ui.btn}`}>Bersihkan</button>
+        </div>
+        <div className={`font-mono text-[11px] p-2.5 rounded-[4px] border max-h-36 overflow-y-auto space-y-1 ${ui.canvas} ${ui.border}`}>
+          {ghLogs.map((l, i) => (
+            <div key={i} className={l.type === 'err' ? ui.dangerText : l.type === 'ok' ? ui.validText : ui.textSec}>
+              [{l.time}] {l.msg}
+            </div>
+          ))}
+        </div>
+      </div>
+    </ModalShell>
+  );
+}
+
+export function NewYearModal({ newYearVal, setNewYearVal, onCreate, onClose, ui }) {
+  return (
+    <ModalShell
+      title="Buat Tahun Desain Baru"
+      small
+      onClose={onClose}
+      ui={ui}
+      footer={
+        <>
+          <button onClick={onClose} className={`px-3 py-1.5 text-[12px] font-semibold rounded-[4px] border ${ui.btn}`}>Batal</button>
+          <button onClick={onCreate} className={`px-3 py-1.5 text-[12px] font-semibold rounded-[4px] border ${ui.btnPrimary}`}>Kloning Struktur</button>
+        </>
+      }
+    >
+      <p className={`text-[12px] ${ui.textSec}`}>Struktur folder <span className="font-mono">2026/</span> akan dikloning ke folder tahun baru sesuai Aturan Global #3.</p>
+      <div>
+        <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Tahun (4 Digit)</label>
+        <input type="text" maxLength={4} value={newYearVal} onChange={(e) => setNewYearVal(e.target.value)} className={`w-full px-2.5 py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`} />
+      </div>
+    </ModalShell>
+  );
+}
+
+export function ConfirmModal({ confirmState, onClose, ui }) {
+  return (
+    <ModalShell
+      title={confirmState.title}
+      small
+      onClose={onClose}
+      ui={ui}
+      footer={
+        <>
+          <button onClick={onClose} className={`px-3 py-1.5 text-[12px] font-semibold rounded-[4px] border ${ui.btn}`}>Batal</button>
+          <button
+            onClick={() => {
+              if (confirmState.onConfirm) confirmState.onConfirm();
+              onClose();
+            }}
+            className="px-3 py-1.5 text-[12px] font-semibold rounded-[4px] border bg-red-600 border-red-600 text-white hover:bg-red-700"
+          >
+            Ya, Lanjutkan
+          </button>
+        </>
+      }
+    >
+      <p className={`text-[12px] ${ui.textSec}`}>{confirmState.msg}</p>
+    </ModalShell>
+  );
+}
+
+export function SingleAutoFixModal({
+  design,
+  autoFixModal,
+  setAutoFixModal,
+  onEditManual,
+  onApply,
+  isDark,
+  ui
+}) {
+  if (!design) return null;
+  const oldVal = validateNaming(design.fileName, design.fileType, design.folderPath, design.isCommercial);
+  const fix = computeAutoFix(design);
+  const newVal = validateNaming(autoFixModal.newFileName, design.fileType, fix.newFolderPath, design.isCommercial);
+  const onClose = () => setAutoFixModal({ open: false, designId: null, newFileName: '', logAudit: true });
+
+  return (
+    <ModalShell
+      title="Konfirmasi Perbaikan Otomatis — Audit Penamaan Global"
+      onClose={onClose}
+      ui={ui}
+      footer={
+        <div className="w-full flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2">
+          <button onClick={() => onEditManual(design.id)} className={`px-3 py-1.5 text-[12px] font-semibold rounded-[4px] border ${ui.btn}`}>
+            Edit Manual
+          </button>
+          <div className="flex items-center justify-end gap-2 flex-wrap">
+            <button onClick={onClose} className={`px-3 py-1.5 text-[12px] font-semibold rounded-[4px] border ${ui.btn}`}>Batal</button>
+            <button disabled={!newVal.valid} onClick={onApply} className={`px-3 py-1.5 text-[12px] font-semibold rounded-[4px] border disabled:opacity-45 ${ui.btnPrimary}`}>
+              Konfirmasi &amp; Terapkan Perbaikan
+            </button>
+          </div>
+        </div>
+      }
+    >
+      <div className={`p-2.5 rounded-[4px] border text-[11.5px] ${isDark ? 'bg-red-500/15 border-red-500 text-red-300' : 'bg-red-50 border-red-600 text-red-800'}`}>
+        <strong>Pelanggaran Ditemukan:</strong> {oldVal.errors.join(' ')}
+      </div>
+      <div>
+        <div className="flex items-center justify-between mb-1.5">
+          <span className={`text-[11px] font-semibold ${ui.textSec}`}>Pratinjau Perbandingan (Sebelum &rarr; Sesudah)</span>
+          <span className={`px-1.5 py-0.5 rounded-[2px] font-mono text-[10px] font-semibold ${
+            newVal.valid
+              ? (isDark ? 'bg-green-500/15 text-green-400' : 'bg-green-100 text-green-800')
+              : (isDark ? 'bg-red-500/15 text-red-400' : 'bg-red-100 text-red-800')
+          }`}>
+            {newVal.valid ? 'LOLOS AUDIT GLOBAL' : 'MASIH MELANGGAR'}
+          </span>
+        </div>
+        <div className={`overflow-x-auto rounded-[4px] border ${ui.border}`}>
+          <table className="w-full min-w-[460px] border-collapse text-[12px]">
+            <thead className={ui.subtle}>
+              <tr className={`border-b ${ui.border}`}>
+                <th className={`text-left px-2.5 py-1.5 text-[11px] uppercase ${ui.textSec}`}>Field</th>
+                <th className={`text-left px-2.5 py-1.5 text-[11px] uppercase ${ui.textSec}`}>Sebelum</th>
+                <th className={`text-left px-2.5 py-1.5 text-[11px] uppercase ${ui.textSec}`}>Sesudah (Rekomendasi)</th>
+              </tr>
+            </thead>
+            <tbody className={`divide-y ${isDark ? 'divide-[#2A2F38]' : 'divide-[#DCDFE4]'}`}>
+              <tr>
+                <td className={`px-2.5 py-2 ${ui.textMuted}`}>Nama File</td>
+                <td className="px-2.5 py-2"><span className={`font-mono line-through px-1.5 py-0.5 rounded-[2px] ${isDark ? 'bg-red-500/15 text-red-400' : 'bg-red-100 text-red-800'}`}>{fix.oldFileName}</span></td>
+                <td className="px-2.5 py-2">
+                  <input
+                    value={autoFixModal.newFileName}
+                    onChange={(e) => setAutoFixModal({ ...autoFixModal, newFileName: e.target.value })}
+                    className={`w-full px-2 py-1 font-mono font-semibold text-[12px] rounded-[4px] border outline-none ${ui.input} ${newVal.valid ? 'border-green-600 text-green-600' : 'border-red-600 text-red-600'}`}
+                  />
+                </td>
+              </tr>
+              <tr>
+                <td className={`px-2.5 py-2 ${ui.textMuted}`}>Path Folder</td>
+                <td className="px-2.5 py-2"><span className={`font-mono line-through text-[11px] px-1.5 py-0.5 rounded-[2px] break-all ${isDark ? 'bg-red-500/15 text-red-400' : 'bg-red-100 text-red-800'}`}>{fix.oldFolderPath}</span></td>
+                <td className="px-2.5 py-2"><span className={`font-mono font-semibold text-[11px] px-1.5 py-0.5 rounded-[2px] break-all ${isDark ? 'bg-green-500/15 text-green-400' : 'bg-green-100 text-green-800'}`}>{fix.newFolderPath}</span></td>
+              </tr>
+              <tr>
+                <td className={`px-2.5 py-2 ${ui.textMuted}`}>Folder Versi</td>
+                <td className={`px-2.5 py-2 font-mono ${ui.textMuted}`}>{fix.oldVersionFolder ? `${fix.oldVersionFolder}/` : '(Kosong)'}</td>
+                <td className="px-2.5 py-2"><span className={`font-mono font-semibold px-1.5 py-0.5 rounded-[2px] ${isDark ? 'bg-green-500/15 text-green-400' : 'bg-green-100 text-green-800'}`}>{fix.newVersionFolder}/</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div className={`p-2.5 rounded-[4px] border text-[11.5px] leading-relaxed ${isDark ? 'bg-amber-500/15 border-amber-500 text-amber-300' : 'bg-amber-50 border-amber-600 text-amber-900'}`}>
+        <strong>Peringatan Prosedur SolidWorks (Aturan Perawatan #9):</strong> Tombol ini langsung memperbaiki <strong>database tracker</strong>. Untuk file fisik <span className="font-mono">.SLDPRT/.SLDASM</span> di laptop atau repo lokal, tetap lakukan rename melalui <strong>SolidWorks (File &rarr; Save As / Pack and Go)</strong> agar referensi assembly tidak putus.
+      </div>
+      <label className="inline-flex items-center gap-2 text-[12px] cursor-pointer">
+        <input type="checkbox" checked={autoFixModal.logAudit} onChange={(e) => setAutoFixModal({ ...autoFixModal, logAudit: e.target.checked })} />
+        <span>Catat otomatis di Log Audit &amp; Revisi</span>
+      </label>
+    </ModalShell>
+  );
+}
+
+export function BatchAutoFixModal({ violations, batchFixModal, setBatchFixModal, onApply, isDark, ui }) {
+  const onClose = () => setBatchFixModal({ open: false, logAudit: true });
+  return (
+    <ModalShell
+      title="Konfirmasi Perbaikan Massal — Audit Penamaan Global"
+      onClose={onClose}
+      ui={ui}
+      footer={
+        <>
+          <button onClick={onClose} className={`px-3 py-1.5 text-[12px] font-semibold rounded-[4px] border ${ui.btn}`}>Batal</button>
+          <button onClick={onApply} className={`px-3 py-1.5 text-[12px] font-semibold rounded-[4px] border ${ui.btnPrimary}`}>Konfirmasi &amp; Terapkan Semua</button>
+        </>
+      }
+    >
+      <p className={`text-[12px] ${ui.textSec}`}>Daftar seluruh item pelanggaran yang akan diperbaiki otomatis sesuai Aturan Penamaan Global R-SCUAD:</p>
+      <div className={`max-h-60 overflow-auto rounded-[4px] border ${ui.border}`}>
+        <table className="w-full min-w-[420px] border-collapse text-[12px]">
+          <thead className={ui.subtle}>
+            <tr className={`border-b ${ui.border}`}>
+              <th className={`text-left px-2.5 py-1.5 text-[11px] uppercase ${ui.textSec}`}>Sebelum</th>
+              <th className={`text-left px-2.5 py-1.5 text-[11px] uppercase ${ui.textSec}`}>Sesudah</th>
+              <th className={`text-left px-2.5 py-1.5 text-[11px] uppercase ${ui.textSec}`}>Versi</th>
+            </tr>
+          </thead>
+          <tbody className={`divide-y ${isDark ? 'divide-[#2A2F38]' : 'divide-[#DCDFE4]'}`}>
+            {violations.map(({ d }) => {
+              const fix = computeAutoFix(d);
+              return (
+                <tr key={d.id}>
+                  <td className="px-2.5 py-2"><span className={`font-mono line-through ${ui.dangerText}`}>{fix.oldFileName}</span></td>
+                  <td className="px-2.5 py-2"><span className={`font-mono font-semibold ${ui.validText}`}>{fix.newFileName}</span></td>
+                  <td className="px-2.5 py-2 font-mono">{fix.newVersionFolder}/</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <label className="inline-flex items-center gap-2 text-[12px] cursor-pointer">
+        <input type="checkbox" checked={batchFixModal.logAudit} onChange={(e) => setBatchFixModal({ ...batchFixModal, logAudit: e.target.checked })} />
+        <span>Catat otomatis di Log Audit &amp; Revisi</span>
+      </label>
+    </ModalShell>
+  );
+}
