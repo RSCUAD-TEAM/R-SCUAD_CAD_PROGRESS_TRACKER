@@ -4,6 +4,6 @@ import { defineConfig } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig({
-  base: '/R-SCUAD_CAD_Progress_Tracker/',
+  base: '/rscuad-cad-tracker/',
   plugins: [react(), tailwindcss()],
 })

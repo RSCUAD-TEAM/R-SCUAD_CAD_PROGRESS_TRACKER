@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspens
 import {
   Plus, Search, Sun, Moon, Folder,
   Lock, Unlock, Undo2, GitBranch, Table as TableIcon, BarChart3,
-  BookOpen, Layers
+  BookOpen, Layers, LogOut
 } from 'lucide-react';
 import {
   THEME_KEY, STORAGE_KEY, GH_KEY, PALETTE_KEY,
@@ -21,6 +21,7 @@ import {
   DesignFormModal, GithubSyncModal, NewYearModal,
   ConfirmModal, SingleAutoFixModal, BatchAutoFixModal
 } from './components/Modals';
+import PrivateRepoLoginGate from './components/PrivateRepoLoginGate';
 
 const Github = ({ size = 16, className = '' }) => (
   <svg
@@ -61,8 +62,8 @@ export default function App() {
 
   // GitHub Sync Config (PAT tidak pernah disimpan di source code, hanya di localStorage)
   const DEFAULT_GH_CONFIG = {
-    owner: 'RSCUAD-TEAM',
-    repo: 'R-SCUAD-BASE-DESIGN',
+    owner: 'arvinmahmud24',
+    repo: 'R-SCUAD_CAD_Progress_Tracker',
     branch: 'main',
     path: '2026/tracker_data.json',
     token: ''
@@ -85,6 +86,8 @@ export default function App() {
   });
   const [ghSyncStatus, setGhSyncStatus] = useState('idle');
   const autoPulledRef = useRef(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [checkingSavedToken, setCheckingSavedToken] = useState(() => !!(ghConfig.token && ghConfig.token.trim()));
 
   // Palette State for Assembly Progress Chart
   const [paletteState, setPaletteState] = useState(() => {
@@ -473,19 +476,22 @@ export default function App() {
     }
   };
 
-  const ghPullData = async ({ silent = false } = {}) => {
-    const { owner, repo } = resolveGhTarget(ghConfig);
+  const ghPullData = async ({ silent = false, cfgOverride = null } = {}) => {
+    const activeCfg = cfgOverride || ghConfig;
+    const { owner, repo } = resolveGhTarget(activeCfg);
     if (!owner || !repo) {
       if (!silent) addGhLog('Error: Owner dan Repository wajib diisi.', 'err');
       return;
     }
-    const cleanPath = (ghConfig.path || `${activeYear}/tracker_data.json`).replace(/^\/+/, '');
+    const cleanPath = (activeCfg.path || `${activeYear}/tracker_data.json`).replace(/^\/+/, '');
+    const headers = { Accept: 'application/vnd.github+json' };
+    if (activeCfg.token) headers.Authorization = `Bearer ${activeCfg.token}`;
     setGhSyncStatus('syncing');
     addGhLog(`${silent ? '[AUTO-PULL] ' : ''}GET /repos/${owner}/${repo}/contents/${cleanPath}`);
     try {
       const res = await fetch(
-        `https://api.github.com/repos/${owner}/${repo}/contents/${cleanPath}?ref=${encodeURIComponent(ghConfig.branch || 'main')}`,
-        { headers: ghHeaders() }
+        `https://api.github.com/repos/${owner}/${repo}/contents/${cleanPath}?ref=${encodeURIComponent(activeCfg.branch || 'main')}`,
+        { headers }
       );
       if (!res.ok) {
         if (silent && res.status === 404) {
@@ -511,9 +517,46 @@ export default function App() {
   useEffect(() => {
     if (autoPulledRef.current) return;
     autoPulledRef.current = true;
-    ghPullData({ silent: true });
+    const savedToken = (ghConfig.token || '').trim();
+    if (!savedToken) {
+      setCheckingSavedToken(false);
+      return;
+    }
+    const { owner, repo } = resolveGhTarget(ghConfig);
+    if (!owner || !repo) {
+      setCheckingSavedToken(false);
+      return;
+    }
+    fetch(`https://api.github.com/repos/${owner}/${repo}`, {
+      headers: {
+        Accept: 'application/vnd.github+json',
+        Authorization: `Bearer ${savedToken}`
+      }
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        setIsAuthenticated(true);
+        setCheckingSavedToken(false);
+        ghPullData({ silent: true });
+      })
+      .catch(() => {
+        setGhConfig(prev => ({ ...prev, token: '' }));
+        setIsAuthenticated(false);
+        setCheckingSavedToken(false);
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const handleLogout = () => {
+    setGhConfig(prev => {
+      const next = { ...prev, token: '' };
+      try { localStorage.setItem(GH_KEY, JSON.stringify(next)); } catch {}
+      return next;
+    });
+    setIsAuthenticated(false);
+    setGhSyncStatus('idle');
+    setGithubModalOpen(false);
+  };
 
   const ghPushData = async () => {
     const { owner, repo } = resolveGhTarget(ghConfig);
@@ -647,6 +690,24 @@ export default function App() {
   // ===========================================================================
   // 8. RENDER
   // ===========================================================================
+  if (!isAuthenticated) {
+    return (
+      <PrivateRepoLoginGate
+        initialConfig={ghConfig}
+        resolveGhTarget={resolveGhTarget}
+        checkingSavedToken={checkingSavedToken}
+        isDark={isDark}
+        setTheme={setTheme}
+        ui={ui}
+        onAuthenticated={(verifiedCfg) => {
+          setGhConfig(verifiedCfg);
+          setIsAuthenticated(true);
+          ghPullData({ silent: true, cfgOverride: verifiedCfg });
+        }}
+      />
+    );
+  }
+
   return (
     <div className={`min-h-screen flex flex-col text-[13px] leading-snug antialiased ${ui.canvas}`}>
       {/* ==================== TOP WORKBENCH HEADER ==================== */}
@@ -766,6 +827,14 @@ export default function App() {
             >
               {isDark ? <Sun size={14} /> : <Moon size={14} />}
               <span>{isDark ? 'Terang' : 'Gelap'}</span>
+            </button>
+            <button
+              onClick={handleLogout}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold rounded-[4px] border transition ${ui.btnDanger}`}
+              title="Kunci & Keluar dari Sesi PAT"
+            >
+              <LogOut size={14} />
+              <span className="hidden sm:inline">Keluar</span>
             </button>
           </div>
         </div>
