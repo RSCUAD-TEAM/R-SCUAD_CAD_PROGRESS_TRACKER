@@ -519,7 +519,6 @@ export default function App() {
     autoPulledRef.current = true;
     const savedToken = (ghConfig.token || '').trim();
     if (!savedToken) {
-      setCheckingSavedToken(false);
       return;
     }
     const { owner, repo } = resolveGhTarget(ghConfig);

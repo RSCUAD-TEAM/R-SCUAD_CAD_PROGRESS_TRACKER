@@ -1,7 +1,7 @@
 import React, { useCallback } from 'react';
 import {
   Folder, Box, FileCode, ChevronRight, ChevronDown,
-  Wrench, Plus, Edit3, GitBranch, ExternalLink
+  Sliders, ExternalLink
 } from 'lucide-react';
 import { validateNaming } from '../utils/namingValidator';
 import StatusBadge from './StatusBadge';

@@ -1,5 +1,4 @@
 import React, { useMemo } from 'react';
-import { Plus, Edit3, Trash2, GitBranch } from 'lucide-react';
 import { validateNaming } from '../utils/namingValidator';
 import StatusBadge from './StatusBadge';
 
