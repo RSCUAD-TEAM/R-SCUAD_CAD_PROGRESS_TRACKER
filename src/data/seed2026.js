@@ -3,6 +3,13 @@ export const STORAGE_KEY = 'rscuad_plm_workstation_v2';
 export const GH_KEY = 'rscuad_plm_gh_cfg_v2';
 export const PALETTE_KEY = 'rscuad_plm_asm_palette_v1';
 
+export const LOCKED_REPO = {
+  owner: 'arvinmahmud24',
+  repo: 'R-SCUAD_CAD_Progress_Tracker',
+  branch: 'main',
+  path: '2026/tracker_data.json'
+};
+
 export const ASM_PALETTES = {
   industrial: {
     name: 'Industrial Signal',

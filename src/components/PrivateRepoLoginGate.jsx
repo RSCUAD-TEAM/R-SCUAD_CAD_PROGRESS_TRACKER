@@ -1,72 +1,66 @@
 import React, { useState } from 'react';
-import { Lock, Sun, Moon, ShieldCheck, KeyRound, AlertCircle } from 'lucide-react';
+import { Lock, Sun, Moon, ShieldCheck, KeyRound, AlertCircle, Eye, EyeOff, GitBranch } from 'lucide-react';
+import { LOCKED_REPO } from '../data/seed2026';
+import rscuadLogo from '../assets/rscuad-logo.jpg';
 
 export default function PrivateRepoLoginGate({
-  initialConfig,
-  resolveGhTarget,
   checkingSavedToken,
   isDark,
   setTheme,
   ui,
   onAuthenticated
 }) {
-  const [form, setForm] = useState({
-    owner: initialConfig.owner || 'arvinmahmud24',
-    repo: initialConfig.repo || 'R-SCUAD_CAD_Progress_Tracker',
-    branch: initialConfig.branch || 'main',
-    path: initialConfig.path || '2026/tracker_data.json',
-    token: initialConfig.token || ''
-  });
+  const [token, setToken] = useState('');
+  const [showToken, setShowToken] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
-    const { owner, repo } = resolveGhTarget(form);
-    const token = (form.token || '').trim();
-
-    if (!owner || !repo) {
-      setErrorMsg('Owner dan Nama Repository wajib diisi.');
-      return;
-    }
-    if (!token) {
-      setErrorMsg('Personal Access Token (PAT) wajib diisi untuk mengakses repo private.');
+    const cleanToken = token.trim();
+    if (!cleanToken) {
+      setErrorMsg('GitHub Personal Access Token (PAT) wajib diisi.');
       return;
     }
 
     setLoading(true);
-    try {
-      const res = await fetch(`https://api.github.com/repos/${owner}/${repo}`, {
-        headers: {
-          Accept: 'application/vnd.github+json',
-          Authorization: `Bearer ${token}`
-        }
-      });
+    const headers = {
+      Accept: 'application/vnd.github+json',
+      Authorization: `Bearer ${cleanToken}`
+    };
 
-      if (!res.ok) {
-        if (res.status === 401) {
+    try {
+      const userRes = await fetch('https://api.github.com/user', { headers });
+      if (!userRes.ok) {
+        if (userRes.status === 401) {
           throw new Error('Token PAT tidak valid atau sudah kedaluwarsa (HTTP 401).');
         }
-        if (res.status === 403) {
-          throw new Error('Akses ditolak. Pastikan PAT memiliki izin Contents / Repo (HTTP 403).');
-        }
-        if (res.status === 404) {
-          throw new Error(`Repository ${owner}/${repo} tidak ditemukan atau PAT tidak memiliki akses (HTTP 404).`);
-        }
-        throw new Error(`Gagal verifikasi GitHub (HTTP ${res.status}).`);
+        throw new Error(`Gagal memverifikasi akun GitHub (HTTP ${userRes.status}).`);
       }
 
-      const repoData = await res.json();
+      const repoRes = await fetch(
+        `https://api.github.com/repos/${LOCKED_REPO.owner}/${LOCKED_REPO.repo}`,
+        { headers }
+      );
+      if (!repoRes.ok) {
+        if (repoRes.status === 403) {
+          throw new Error('Akses ditolak. Pastikan PAT memiliki izin Contents ke repository ini (HTTP 403).');
+        }
+        if (repoRes.status === 404) {
+          throw new Error(`PAT tidak memiliki akses ke ${LOCKED_REPO.owner}/${LOCKED_REPO.repo} (HTTP 404).`);
+        }
+        throw new Error(`Gagal memverifikasi akses repository (HTTP ${repoRes.status}).`);
+      }
+
+      const repoData = await repoRes.json();
       if (repoData.permissions && repoData.permissions.pull === false) {
         throw new Error('Akun GitHub Anda tidak memiliki izin akses baca (Collaborator) ke repository ini.');
       }
+
       onAuthenticated({
-        owner,
-        repo,
-        branch: (form.branch || repoData.default_branch || 'main').trim(),
-        path: (form.path || '2026/tracker_data.json').trim(),
-        token
+        ...LOCKED_REPO,
+        token: cleanToken
       });
     } catch (err) {
       setErrorMsg(err.message || 'Gagal terhubung ke GitHub API.');
@@ -80,9 +74,11 @@ export default function PrivateRepoLoginGate({
       <header className={`border-b ${ui.surface} ${ui.border}`}>
         <div className="max-w-[1520px] mx-auto px-3 sm:px-4 h-[52px] flex items-center justify-between gap-3">
           <div className="inline-flex items-center gap-2 font-bold text-[13px] tracking-tight">
-            <span className={`w-[22px] h-[22px] rounded-[2px] inline-flex items-center justify-center font-mono text-[11px] font-semibold ${isDark ? 'bg-[#ECEEF2] text-[#0E1013]' : 'bg-[#111418] text-white'}`}>
-              RS
-            </span>
+            <img
+              src={rscuadLogo}
+              alt="R-SCUAD"
+              className={`w-[26px] h-[26px] rounded-full object-cover border ${ui.borderStrong}`}
+            />
             <span>R-SCUAD CAD</span>
             <span className={`hidden sm:inline font-mono text-[11px] font-medium ${ui.textMuted}`}>/ PLM WORKSTATION</span>
           </div>
@@ -98,7 +94,7 @@ export default function PrivateRepoLoginGate({
       </header>
 
       <main className="flex-1 flex items-center justify-center p-3 sm:p-6">
-        <div className={`w-full max-w-[460px] rounded-[4px] border shadow-sm overflow-hidden ${ui.surface} ${ui.borderStrong}`}>
+        <div className={`w-full max-w-[440px] rounded-[4px] border shadow-sm overflow-hidden ${ui.surface} ${ui.borderStrong}`}>
           <div className={`px-4 py-3 border-b flex items-center justify-between gap-2 ${ui.subtle} ${ui.border}`}>
             <div className="inline-flex items-center gap-2">
               <Lock size={14} className={ui.accentText} />
@@ -115,14 +111,26 @@ export default function PrivateRepoLoginGate({
                 <ShieldCheck size={24} className={`${ui.accentText} animate-pulse`} />
                 <div className="text-[13px] font-semibold">Memverifikasi sesi PAT tersimpan...</div>
                 <div className={`text-[11.5px] font-mono ${ui.textMuted}`}>
-                  Menghubungi GitHub REST API untuk {form.owner}/{form.repo}
+                  {LOCKED_REPO.owner} / {LOCKED_REPO.repo}
                 </div>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+              <form onSubmit={handleSubmit} autoComplete="off" className="flex flex-col gap-3.5">
                 <p className={`text-[12px] leading-relaxed ${ui.textSec}`}>
-                  Data desain R-SCUAD dilindungi di repository private. Masukkan GitHub Personal Access Token (PAT) tim Anda untuk membuka workspace. Token hanya disimpan di <span className="font-mono">localStorage</span> browser Anda.
+                  Akses workspace terkunci untuk tim R-SCUAD. Masuk menggunakan GitHub Personal Access Token (PAT) Anda. Token hanya disimpan di <span className="font-mono">localStorage</span> browser lokal.
                 </p>
+
+                {/* Read-only Locked Repo Badge */}
+                <div className={`p-2.5 rounded-[4px] border flex items-center justify-between gap-2 flex-wrap ${ui.subtle} ${ui.border}`}>
+                  <div className="flex items-center gap-1.5 font-mono text-[11.5px] font-semibold min-w-0">
+                    <Lock size={12} className={`shrink-0 ${ui.textMuted}`} />
+                    <span className="truncate">{LOCKED_REPO.owner} / {LOCKED_REPO.repo}</span>
+                  </div>
+                  <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[2px] border font-mono text-[10px] font-semibold shrink-0 ${ui.surface} ${ui.border} ${ui.textSec}`}>
+                    <GitBranch size={10} />
+                    {LOCKED_REPO.branch}
+                  </span>
+                </div>
 
                 {errorMsg && (
                   <div className={`p-2.5 rounded-[4px] border text-[11.5px] flex items-start gap-2 ${isDark ? 'bg-red-500/15 border-red-500 text-red-300' : 'bg-red-50 border-red-600 text-red-800'}`}>
@@ -131,71 +139,44 @@ export default function PrivateRepoLoginGate({
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div>
-                    <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Owner / Organisasi *</label>
-                    <input
-                      required
-                      value={form.owner}
-                      onChange={(e) => setForm({ ...form, owner: e.target.value })}
-                      placeholder="arvinmahmud24"
-                      className={`w-full px-2.5 py-2 sm:py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`}
-                    />
-                  </div>
-                  <div>
-                    <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Repository Private *</label>
-                    <input
-                      required
-                      value={form.repo}
-                      onChange={(e) => setForm({ ...form, repo: e.target.value })}
-                      placeholder="R-SCUAD_CAD_Progress_Tracker"
-                      className={`w-full px-2.5 py-2 sm:py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`}
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div>
-                    <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Branch</label>
-                    <input
-                      value={form.branch}
-                      onChange={(e) => setForm({ ...form, branch: e.target.value })}
-                      className={`w-full px-2.5 py-2 sm:py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`}
-                    />
-                  </div>
-                  <div>
-                    <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Path JSON</label>
-                    <input
-                      value={form.path}
-                      onChange={(e) => setForm({ ...form, path: e.target.value })}
-                      className={`w-full px-2.5 py-2 sm:py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`}
-                    />
-                  </div>
-                </div>
-
                 <div>
-                  <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>GitHub Personal Access Token (PAT) *</label>
+                  <label htmlFor="github_pat_token" className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>
+                    GitHub Personal Access Token (PAT) *
+                  </label>
                   <div className="relative">
                     <KeyRound size={13} className={`absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${ui.textMuted}`} />
                     <input
-                      type="password"
+                      id="github_pat_token"
+                      name="github_pat_token"
+                      type={showToken ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      spellCheck={false}
                       required
                       autoFocus
-                      value={form.token}
-                      onChange={(e) => setForm({ ...form, token: e.target.value })}
-                      placeholder="ghp_... atau github_pat_..."
-                      className={`w-full pl-8 pr-2.5 py-2 sm:py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`}
+                      value={token}
+                      onChange={(e) => setToken(e.target.value)}
+                      placeholder="github_pat_... atau ghp_..."
+                      className={`w-full pl-8 pr-9 py-2 sm:py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`}
                     />
+                    <button
+                      type="button"
+                      onClick={() => setShowToken(v => !v)}
+                      className={`absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-[2px] ${ui.textMuted} hover:text-current`}
+                      title={showToken ? 'Sembunyikan Token' : 'Tampilkan Token'}
+                      aria-label={showToken ? 'Sembunyikan Token' : 'Tampilkan Token'}
+                    >
+                      {showToken ? <EyeOff size={14} /> : <Eye size={14} />}
+                    </button>
                   </div>
                 </div>
 
                 <button
                   type="submit"
                   disabled={loading}
-                  className={`mt-1 w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-[12px] font-semibold rounded-[4px] border transition disabled:opacity-55 ${ui.btnPrimary}`}
+                  className={`mt-0.5 w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-[12px] font-semibold rounded-[4px] border transition disabled:opacity-55 ${ui.btnPrimary}`}
                 >
                   <ShieldCheck size={14} />
-                  <span>{loading ? 'Memverifikasi Akses...' : 'Verifikasi PAT & Masuk'}</span>
+                  <span>{loading ? 'Memverifikasi Akses...' : 'Masuk & Sinkronkan'}</span>
                 </button>
               </form>
             )}

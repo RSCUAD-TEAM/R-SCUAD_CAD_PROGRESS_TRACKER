@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
-import { X } from 'lucide-react';
+import { X, Lock, GitBranch } from 'lucide-react';
 import { validateNaming, computeAutoFix } from '../utils/namingValidator';
+import { LOCKED_REPO } from '../data/seed2026';
 
 export function ModalShell({ title, small, onClose, footer, children, ui }) {
   return (
@@ -208,35 +209,59 @@ export function GithubSyncModal({
   ui,
   onClose
 }) {
+  const [tokenDraft, setTokenDraft] = useState(ghConfig.token || '');
+
   return (
     <ModalShell title="GitHub Sync — Live REST API" onClose={onClose} ui={ui}>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-        <div>
-          <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Owner / Organisasi *</label>
-          <input value={ghConfig.owner} onChange={(e) => setGhConfig({ ...ghConfig, owner: e.target.value })} placeholder="r-scuad" className={`w-full px-2.5 py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`} />
+      {/* Read-only Locked Repo Info Box */}
+      <div className={`p-3 rounded-[4px] border flex flex-col gap-1.5 ${ui.subtle} ${ui.border}`}>
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <span className={`inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider ${ui.textSec}`}>
+            <Lock size={12} /> Target Repository Terkunci
+          </span>
+          <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[2px] border font-mono text-[10px] font-semibold ${ui.surface} ${ui.border} ${ui.textSec}`}>
+            <GitBranch size={10} /> {LOCKED_REPO.branch}
+          </span>
         </div>
-        <div>
-          <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Nama Repository *</label>
-          <input value={ghConfig.repo} onChange={(e) => setGhConfig({ ...ghConfig, repo: e.target.value })} placeholder="R-SCUAD-BASE-DESIGN" className={`w-full px-2.5 py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`} />
+        <div className="font-mono text-[12px] font-semibold break-all">
+          {LOCKED_REPO.owner} / {LOCKED_REPO.repo}
         </div>
-        <div>
-          <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Branch</label>
-          <input value={ghConfig.branch} onChange={(e) => setGhConfig({ ...ghConfig, branch: e.target.value })} className={`w-full px-2.5 py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`} />
-        </div>
-        <div>
-          <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Path File Tracker JSON</label>
-          <input value={ghConfig.path} onChange={(e) => setGhConfig({ ...ghConfig, path: e.target.value })} className={`w-full px-2.5 py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`} />
+        <div className={`font-mono text-[11px] ${ui.textMuted}`}>
+          Path JSON: {LOCKED_REPO.path}
         </div>
       </div>
+
       <div>
-        <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Personal Access Token (Opsional untuk Read publik, Wajib untuk Push)</label>
-        <input type="password" value={ghConfig.token} onChange={(e) => setGhConfig({ ...ghConfig, token: e.target.value })} placeholder="ghp_... / github_pat_..." className={`w-full px-2.5 py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`} />
+        <label htmlFor="gh_sync_pat" className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>
+          Ganti Personal Access Token (Opsional)
+        </label>
+        <input
+          id="gh_sync_pat"
+          name="github_pat_token"
+          type="password"
+          autoComplete="new-password"
+          spellCheck={false}
+          value={tokenDraft}
+          onChange={(e) => setTokenDraft(e.target.value)}
+          placeholder="github_pat_... atau ghp_..."
+          className={`w-full px-2.5 py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`}
+        />
       </div>
+
       <div className="flex items-center gap-2 flex-wrap pt-1">
-        <button onClick={() => { addGhLog(`Konfigurasi disimpan: ${ghConfig.owner}/${ghConfig.repo}@${ghConfig.branch}`, 'ok'); pushToast('Konfigurasi GitHub disimpan.', 'success'); }} className={`px-2.5 py-1.5 text-[12px] font-semibold rounded-[4px] border ${ui.btn}`}>Simpan Konfigurasi</button>
-        <button onClick={ghScanRepo} className={`px-2.5 py-1.5 text-[12px] font-semibold rounded-[4px] border ${ui.btn}`}>1. Scan Struktur Repo</button>
+        <button
+          onClick={() => {
+            setGhConfig(prev => ({ ...prev, ...LOCKED_REPO, token: tokenDraft.trim() }));
+            addGhLog(`Token PAT diperbarui untuk ${LOCKED_REPO.owner}/${LOCKED_REPO.repo}@${LOCKED_REPO.branch}`, 'ok');
+            pushToast('Token PAT disimpan.', 'success');
+          }}
+          className={`px-2.5 py-1.5 text-[12px] font-semibold rounded-[4px] border ${ui.btn}`}
+        >
+          Simpan Token
+        </button>
+        <button onClick={ghScanRepo} className={`px-2.5 py-1.5 text-[12px] font-semibold rounded-[4px] border ${ui.btn}`}>1. Scan Struktur Folder</button>
         <button onClick={ghPullData} className={`px-2.5 py-1.5 text-[12px] font-semibold rounded-[4px] border ${ui.btn}`}>2. Pull Data JSON</button>
-        <button onClick={ghPushData} className={`px-2.5 py-1.5 text-[12px] font-semibold rounded-[4px] border ${ui.btnPrimary}`}>3. Push Data JSON</button>
+        <button onClick={ghPushData} className={`px-2.5 py-1.5 text-[12px] font-semibold rounded-[4px] border ${ui.btnPrimary}`}>3. Push ke GitHub</button>
       </div>
       <div>
         <div className="flex items-center justify-between mb-1">

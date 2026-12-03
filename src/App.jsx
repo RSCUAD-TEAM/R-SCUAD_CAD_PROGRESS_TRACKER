@@ -5,7 +5,7 @@ import {
   BookOpen, Layers, LogOut
 } from 'lucide-react';
 import {
-  THEME_KEY, STORAGE_KEY, GH_KEY, PALETTE_KEY,
+  THEME_KEY, STORAGE_KEY, GH_KEY, PALETTE_KEY, LOCKED_REPO,
   ASM_PALETTES, buildTreeForYear, getSeedData
 } from './data/seed2026';
 import {
@@ -22,6 +22,7 @@ import {
   ConfirmModal, SingleAutoFixModal, BatchAutoFixModal
 } from './components/Modals';
 import PrivateRepoLoginGate from './components/PrivateRepoLoginGate';
+import rscuadLogo from './assets/rscuad-logo.jpg';
 
 const Github = ({ size = 16, className = '' }) => (
   <svg
@@ -60,29 +61,16 @@ export default function App() {
     return getSeedData();
   });
 
-  // GitHub Sync Config (PAT tidak pernah disimpan di source code, hanya di localStorage)
-  const DEFAULT_GH_CONFIG = {
-    owner: 'arvinmahmud24',
-    repo: 'R-SCUAD_CAD_Progress_Tracker',
-    branch: 'main',
-    path: '2026/tracker_data.json',
-    token: ''
-  };
+  // GitHub Sync Config (target terkunci permanen ke LOCKED_REPO; PAT hanya di localStorage)
   const [ghConfig, setGhConfig] = useState(() => {
     try {
       const raw = localStorage.getItem(GH_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        return {
-          owner: parsed.owner || DEFAULT_GH_CONFIG.owner,
-          repo: parsed.repo || DEFAULT_GH_CONFIG.repo,
-          branch: parsed.branch || DEFAULT_GH_CONFIG.branch,
-          path: parsed.path || DEFAULT_GH_CONFIG.path,
-          token: parsed.token || ''
-        };
+        return { ...LOCKED_REPO, token: parsed.token || '' };
       }
-    } catch { }
-    return { ...DEFAULT_GH_CONFIG };
+    } catch {}
+    return { ...LOCKED_REPO, token: '' };
   });
   const [ghSyncStatus, setGhSyncStatus] = useState('idle');
   const autoPulledRef = useRef(false);
@@ -521,19 +509,16 @@ export default function App() {
     if (!savedToken) {
       return;
     }
-    const { owner, repo } = resolveGhTarget(ghConfig);
-    if (!owner || !repo) {
-      setCheckingSavedToken(false);
-      return;
-    }
-    fetch(`https://api.github.com/repos/${owner}/${repo}`, {
-      headers: {
-        Accept: 'application/vnd.github+json',
-        Authorization: `Bearer ${savedToken}`
-      }
-    })
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const headers = {
+      Accept: 'application/vnd.github+json',
+      Authorization: `Bearer ${savedToken}`
+    };
+    Promise.all([
+      fetch('https://api.github.com/user', { headers }),
+      fetch(`https://api.github.com/repos/${LOCKED_REPO.owner}/${LOCKED_REPO.repo}`, { headers })
+    ])
+      .then(([userRes, repoRes]) => {
+        if (!userRes.ok || !repoRes.ok) throw new Error('Unauthorized');
         setIsAuthenticated(true);
         setCheckingSavedToken(false);
         ghPullData({ silent: true });
@@ -692,8 +677,6 @@ export default function App() {
   if (!isAuthenticated) {
     return (
       <PrivateRepoLoginGate
-        initialConfig={ghConfig}
-        resolveGhTarget={resolveGhTarget}
         checkingSavedToken={checkingSavedToken}
         isDark={isDark}
         setTheme={setTheme}
@@ -715,9 +698,11 @@ export default function App() {
           {/* Left: Brand + Breadcrumb + Year + Archive */}
           <div className="flex items-center gap-2.5 flex-wrap py-1.5">
             <div className="inline-flex items-center gap-2 font-bold text-[13px] tracking-tight">
-              <span className={`w-[22px] h-[22px] rounded-[2px] inline-flex items-center justify-center font-mono text-[11px] font-semibold ${isDark ? 'bg-[#ECEEF2] text-[#0E1013]' : 'bg-[#111418] text-white'}`}>
-                RS
-              </span>
+              <img
+                src={rscuadLogo}
+                alt="R-SCUAD"
+                className={`w-[26px] h-[26px] rounded-full object-cover border ${ui.borderStrong}`}
+              />
               <span>R-SCUAD CAD</span>
             </div>
             <span className={`w-px h-5 ${isDark ? 'bg-[#2A2F38]' : 'bg-[#DCDFE4]'}`} />
