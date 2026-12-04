@@ -1,5 +1,5 @@
 import React from 'react';
-import { Copy, Download, Upload, RotateCcw, FileSpreadsheet } from 'lucide-react';
+import { Copy, Download, Upload, RotateCcw, FileSpreadsheet, Loader2 } from 'lucide-react';
 import { ASCII_STRUCTURE_2026, getSeedData } from '../data/seed2026';
 
 export default function GuideView({
@@ -18,6 +18,8 @@ export default function GuideView({
   importJSON,
   exportCSV,
   importCSV,
+  exportExcel,
+  exportingExcel,
   isArchived,
   setConfirmState,
   isDark,
@@ -148,8 +150,16 @@ export default function GuideView({
           <div className={`px-3.5 py-2.5 border-b flex items-center justify-between flex-wrap gap-2 ${ui.subtle} ${ui.border}`}>
             <span className="text-[12px] font-bold uppercase tracking-wider">Manajemen Master Data &amp; Backup</span>
             <div className="flex items-center gap-1.5 flex-wrap">
-              <button onClick={exportCSV} className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-[4px] border ${ui.btnPrimary}`}>
-                <FileSpreadsheet size={11} /> Ekspor CSV (Excel)
+              <button
+                onClick={exportExcel}
+                disabled={exportingExcel}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-[4px] border disabled:opacity-55 ${ui.btnPrimary}`}
+              >
+                {exportingExcel ? <Loader2 size={11} className="animate-spin" /> : <FileSpreadsheet size={11} />}
+                <span>{exportingExcel ? 'Mengekspor...' : 'Ekspor Excel (.xlsx)'}</span>
+              </button>
+              <button onClick={exportCSV} className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-[4px] border ${ui.btn}`}>
+                <Download size={11} /> Ekspor CSV
               </button>
               <label className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-[4px] border ${isArchived ? 'opacity-45 pointer-events-none' : 'cursor-pointer'} ${ui.btn}`}>
                 <Upload size={11} /> Impor CSV

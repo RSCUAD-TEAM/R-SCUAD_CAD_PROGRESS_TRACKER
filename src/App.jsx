@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspens
 import {
   Plus, Search, Sun, Moon, Folder,
   Lock, Unlock, Undo2, GitBranch, Table as TableIcon, BarChart3,
-  BookOpen, Layers, LogOut
+  BookOpen, Layers, LogOut, FileSpreadsheet, Loader2
 } from 'lucide-react';
 import {
   THEME_KEY, STORAGE_KEY, GH_KEY, PALETTE_KEY, LOCKED_REPO,
@@ -13,6 +13,7 @@ import {
   toB64, fromB64, arrayBufferToBase64
 } from './utils/namingValidator';
 import { designsToCsv, parseCsvToDesigns } from './utils/csvHelper';
+import { exportTrackerToExcel } from './utils/excelExport';
 import { TreeNodeView, InspectorPanel } from './components/TreeExplorer';
 import LineageGraphView from './components/LineageGraph';
 import TrackerTableView from './components/TrackerTable';
@@ -75,6 +76,7 @@ export default function App() {
   });
   const [ghSyncStatus, setGhSyncStatus] = useState('idle');
   const [downloadingKey, setDownloadingKey] = useState(null);
+  const [exportingExcel, setExportingExcel] = useState(false);
   const autoPulledRef = useRef(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authSession, setAuthSession] = useState(null);
@@ -845,6 +847,25 @@ export default function App() {
     pushToast(`Ekspor CSV (${yearDesigns.length} item) berhasil diunduh.`, 'success');
   };
 
+  const handleExportExcel = async () => {
+    if (exportingExcel) return;
+    setExportingExcel(true);
+    try {
+      const fileName = await exportTrackerToExcel({
+        activeYear,
+        yearDesigns,
+        dashboardMetrics,
+        violations,
+        variantFilter
+      });
+      pushToast(`File Excel "${fileName}" berhasil diunduh.`, 'success');
+    } catch (err) {
+      pushToast(`Gagal mengekspor Excel: ${err.message || 'Terjadi kesalahan.'}`, 'error');
+    } finally {
+      setExportingExcel(false);
+    }
+  };
+
   const importCSV = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -1281,24 +1302,35 @@ export default function App() {
             {/* VIEW 1C: TABEL TRACKER */}
             {activeSubTab === 'table' && (
               <div className={`rounded-[4px] border overflow-hidden ${ui.surface} ${ui.border}`}>
-                <div className={`grid grid-cols-2 md:grid-cols-4 gap-2 px-3.5 py-2.5 border-b ${ui.subtle} ${ui.border}`}>
-                  <select value={fltAssembly} onChange={(e) => setFltAssembly(e.target.value)} className={`px-2 py-1.5 text-[12px] rounded-[4px] border outline-none ${ui.input}`}>
-                    <option value="ALL">Assembly: Semua</option>
-                    {['ROOT', 'BODY', 'HAND', 'HEAD', 'LEG', 'DESIGN_KEEPER'].map(a => <option key={a} value={a}>{a}</option>)}
-                  </select>
-                  <select value={fltType} onChange={(e) => setFltType(e.target.value)} className={`px-2 py-1.5 text-[12px] rounded-[4px] border outline-none ${ui.input}`}>
-                    <option value="ALL">Tipe: Semua</option>
-                    <option value="SLDASM">.SLDASM</option>
-                    <option value="SLDPRT">.SLDPRT</option>
-                  </select>
-                  <select value={fltStatus} onChange={(e) => setFltStatus(e.target.value)} className={`px-2 py-1.5 text-[12px] rounded-[4px] border outline-none ${ui.input}`}>
-                    <option value="ALL">Status: Semua</option>
-                    {['Draft', 'Review', 'Revisi', 'Approved', 'Manufaktur'].map(s => <option key={s} value={s}>{s}</option>)}
-                  </select>
-                  <select value={fltDesigner} onChange={(e) => setFltDesigner(e.target.value)} className={`px-2 py-1.5 text-[12px] rounded-[4px] border outline-none ${ui.input}`}>
-                    <option value="ALL">Desainer: Semua</option>
-                    {appData.masterData.designers.map(d => <option key={d} value={d}>{d}</option>)}
-                  </select>
+                <div className={`flex items-center justify-between gap-2 flex-wrap px-3.5 py-2.5 border-b ${ui.subtle} ${ui.border}`}>
+                  <div className="flex-1 grid grid-cols-2 md:grid-cols-4 gap-2 min-w-[260px]">
+                    <select value={fltAssembly} onChange={(e) => setFltAssembly(e.target.value)} className={`px-2 py-1.5 text-[12px] rounded-[4px] border outline-none ${ui.input}`}>
+                      <option value="ALL">Assembly: Semua</option>
+                      {['ROOT', 'BODY', 'HAND', 'HEAD', 'LEG', 'DESIGN_KEEPER'].map(a => <option key={a} value={a}>{a}</option>)}
+                    </select>
+                    <select value={fltType} onChange={(e) => setFltType(e.target.value)} className={`px-2 py-1.5 text-[12px] rounded-[4px] border outline-none ${ui.input}`}>
+                      <option value="ALL">Tipe: Semua</option>
+                      <option value="SLDASM">.SLDASM</option>
+                      <option value="SLDPRT">.SLDPRT</option>
+                    </select>
+                    <select value={fltStatus} onChange={(e) => setFltStatus(e.target.value)} className={`px-2 py-1.5 text-[12px] rounded-[4px] border outline-none ${ui.input}`}>
+                      <option value="ALL">Status: Semua</option>
+                      {['Draft', 'Review', 'Revisi', 'Approved', 'Manufaktur'].map(s => <option key={s} value={s}>{s}</option>)}
+                    </select>
+                    <select value={fltDesigner} onChange={(e) => setFltDesigner(e.target.value)} className={`px-2 py-1.5 text-[12px] rounded-[4px] border outline-none ${ui.input}`}>
+                      <option value="ALL">Desainer: Semua</option>
+                      {appData.masterData.designers.map(d => <option key={d} value={d}>{d}</option>)}
+                    </select>
+                  </div>
+                  <button
+                    onClick={handleExportExcel}
+                    disabled={exportingExcel}
+                    className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold rounded-[4px] border disabled:opacity-55 ${ui.btnPrimary}`}
+                    title="Ekspor 3 sheet rapi (.xlsx) untuk Excel & Google Sheets"
+                  >
+                    {exportingExcel ? <Loader2 size={13} className="animate-spin" /> : <FileSpreadsheet size={13} />}
+                    <span>{exportingExcel ? 'Mengekspor...' : 'Ekspor Excel (.xlsx)'}</span>
+                  </button>
                 </div>
 
                 <TrackerTableView
@@ -1376,6 +1408,8 @@ export default function App() {
               importJSON={importJSON}
               exportCSV={exportCSV}
               importCSV={importCSV}
+              exportExcel={handleExportExcel}
+              exportingExcel={exportingExcel}
               isArchived={isReadOnly}
               setConfirmState={setConfirmState}
               isDark={isDark}
