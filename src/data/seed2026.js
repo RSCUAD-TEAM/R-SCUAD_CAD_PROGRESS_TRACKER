@@ -3,6 +3,9 @@ export const STORAGE_KEY = 'rscuad_plm_workstation_v2';
 export const GH_KEY = 'rscuad_plm_gh_cfg_v2';
 export const PALETTE_KEY = 'rscuad_plm_asm_palette_v1';
 
+// Target repositori terkunci permanen.
+// Ubah `owner` ke nama GitHub Organization tim (mis. 'R-SCUAD-Robotics')
+// agar pembagian role Read (Viewer / Non-Mekanik) vs Write (Tim Mekanik) efektif.
 export const LOCKED_REPO = {
   owner: 'arvinmahmud24',
   repo: 'R-SCUAD_CAD_Progress_Tracker',

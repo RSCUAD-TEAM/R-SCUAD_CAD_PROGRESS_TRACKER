@@ -38,6 +38,7 @@ export default function PrivateRepoLoginGate({
         }
         throw new Error(`Gagal memverifikasi akun GitHub (HTTP ${userRes.status}).`);
       }
+      const userJson = await userRes.json();
 
       const repoRes = await fetch(
         `https://api.github.com/repos/${LOCKED_REPO.owner}/${LOCKED_REPO.repo}`,
@@ -53,15 +54,25 @@ export default function PrivateRepoLoginGate({
         throw new Error(`Gagal memverifikasi akses repository (HTTP ${repoRes.status}).`);
       }
 
-      const repoData = await repoRes.json();
-      if (repoData.permissions && repoData.permissions.pull === false) {
+      const repoJson = await repoRes.json();
+      if (repoJson.permissions && repoJson.permissions.pull === false) {
         throw new Error('Akun GitHub Anda tidak memiliki izin akses baca (Collaborator) ke repository ini.');
       }
 
-      onAuthenticated({
-        ...LOCKED_REPO,
-        token: cleanToken
-      });
+      onAuthenticated(
+        {
+          ...LOCKED_REPO,
+          token: cleanToken
+        },
+        {
+          mode: 'github',
+          username: userJson.login || '',
+          name: userJson.name || userJson.login || '',
+          avatarUrl: userJson.avatar_url || '',
+          canPush: !!repoJson.permissions?.push,
+          isAdmin: !!repoJson.permissions?.admin
+        }
+      );
     } catch (err) {
       setErrorMsg(err.message || 'Gagal terhubung ke GitHub API.');
     } finally {

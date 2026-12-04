@@ -335,6 +335,7 @@ export function GithubSyncModal({
   ghScanRepo,
   ghPullData,
   ghPushData,
+  isViewerMode,
   downloadingKey,
   onDownloadZip,
   pushToast,
@@ -393,7 +394,14 @@ export function GithubSyncModal({
         </button>
         <button onClick={ghScanRepo} className={`px-2.5 py-1.5 text-[12px] font-semibold rounded-[4px] border ${ui.btn}`}>1. Scan Struktur Folder</button>
         <button onClick={ghPullData} className={`px-2.5 py-1.5 text-[12px] font-semibold rounded-[4px] border ${ui.btn}`}>2. Pull Data JSON</button>
-        <button onClick={ghPushData} className={`px-2.5 py-1.5 text-[12px] font-semibold rounded-[4px] border ${ui.btnPrimary}`}>3. Push ke GitHub</button>
+        <button
+          onClick={ghPushData}
+          disabled={isViewerMode}
+          title={isViewerMode ? 'Butuh akses Write (Tim Mekanik)' : 'Push perubahan ke GitHub'}
+          className={`px-2.5 py-1.5 text-[12px] font-semibold rounded-[4px] border disabled:opacity-45 disabled:pointer-events-none ${ui.btnPrimary}`}
+        >
+          3. Push ke GitHub
+        </button>
         <button
           onClick={onDownloadZip}
           disabled={downloadingKey === 'zip'}
@@ -403,6 +411,11 @@ export function GithubSyncModal({
           <span>{downloadingKey === 'zip' ? 'Mengunduh ZIP...' : 'Unduh Repo (.ZIP)'}</span>
         </button>
       </div>
+      {isViewerMode && (
+        <div className={`px-2.5 py-1.5 rounded-[4px] border text-[11px] ${ui.subtle} ${ui.border} ${ui.textSec}`}>
+          Tombol <strong>3. Push ke GitHub</strong> dinonaktifkan: Butuh akses Write (Tim Mekanik).
+        </div>
+      )}
       <div>
         <div className="flex items-center justify-between mb-1">
           <span className={`text-[11px] font-semibold ${ui.textSec}`}>Console Log API</span>

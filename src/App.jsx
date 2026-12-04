@@ -77,6 +77,7 @@ export default function App() {
   const [downloadingKey, setDownloadingKey] = useState(null);
   const autoPulledRef = useRef(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [authSession, setAuthSession] = useState(null);
   const [checkingSavedToken, setCheckingSavedToken] = useState(() => !!(ghConfig.token && ghConfig.token.trim()));
 
   // Palette State for Assembly Progress Chart
@@ -185,6 +186,9 @@ export default function App() {
     () => (appData.archivedYears || []).includes(activeYear),
     [appData.archivedYears, activeYear]
   );
+
+  const isViewerMode = authSession?.mode === 'github' && authSession?.canPush === false;
+  const isReadOnly = isArchived || isViewerMode;
 
   const yearDesigns = useMemo(
     () => appData.designs.filter(d => (d.year || '2026') === activeYear),
@@ -609,14 +613,24 @@ export default function App() {
       fetch('https://api.github.com/user', { headers }),
       fetch(`https://api.github.com/repos/${LOCKED_REPO.owner}/${LOCKED_REPO.repo}`, { headers })
     ])
-      .then(([userRes, repoRes]) => {
+      .then(async ([userRes, repoRes]) => {
         if (!userRes.ok || !repoRes.ok) throw new Error('Unauthorized');
+        const [userJson, repoJson] = await Promise.all([userRes.json(), repoRes.json()]);
+        setAuthSession({
+          mode: 'github',
+          username: userJson.login || '',
+          name: userJson.name || userJson.login || '',
+          avatarUrl: userJson.avatar_url || '',
+          canPush: !!repoJson.permissions?.push,
+          isAdmin: !!repoJson.permissions?.admin
+        });
         setIsAuthenticated(true);
         setCheckingSavedToken(false);
         ghPullData({ silent: true });
       })
       .catch(() => {
         setGhConfig(prev => ({ ...prev, token: '' }));
+        setAuthSession(null);
         setIsAuthenticated(false);
         setCheckingSavedToken(false);
       });
@@ -629,12 +643,17 @@ export default function App() {
       try { localStorage.setItem(GH_KEY, JSON.stringify(next)); } catch {}
       return next;
     });
+    setAuthSession(null);
     setIsAuthenticated(false);
     setGhSyncStatus('idle');
     setGithubModalOpen(false);
   };
 
   const ghPushData = async () => {
+    if (isViewerMode) {
+      pushToast('Mode Viewer (Read-Only): Butuh akses Write (Tim Mekanik) untuk Push ke GitHub.', 'error');
+      return;
+    }
     const { owner, repo } = resolveGhTarget(ghConfig);
     if (!owner || !repo || !ghConfig.token) {
       addGhLog('Error: Owner, Repo, dan PAT wajib diisi untuk Push.', 'err');
@@ -829,8 +848,8 @@ export default function App() {
   const importCSV = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (isArchived) {
-      pushToast('Tahun ini dalam Mode Arsip (Read-Only).', 'error');
+    if (isReadOnly) {
+      pushToast(isViewerMode ? 'Mode Viewer (Read-Only): Tidak dapat mengimpor data.' : 'Tahun ini dalam Mode Arsip (Read-Only).', 'error');
       e.target.value = '';
       return;
     }
@@ -931,8 +950,9 @@ export default function App() {
         isDark={isDark}
         setTheme={setTheme}
         ui={ui}
-        onAuthenticated={(verifiedCfg) => {
+        onAuthenticated={(verifiedCfg, session) => {
           setGhConfig(verifiedCfg);
+          setAuthSession(session || null);
           setIsAuthenticated(true);
           ghPullData({ silent: true, cfgOverride: verifiedCfg });
         }}
@@ -970,26 +990,30 @@ export default function App() {
                 ))}
               </select>
             </div>
-            <button
-              onClick={() => {
-                const maxY = Math.max(...appData.years.map(y => parseInt(y, 10) || 2026));
-                setNewYearVal(String(maxY + 1));
-                setNewYearModalOpen(true);
-              }}
-              className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded-[4px] border transition ${ui.btn}`}
-            >
-              + Tahun Baru
-            </button>
-            <button
-              onClick={toggleArchiveMode}
-              className={`inline-flex items-center gap-1.5 px-2 py-1 text-[11px] font-semibold rounded-[4px] border transition ${isArchived
-                ? (isDark ? 'bg-amber-500/15 border-amber-500 text-amber-400' : 'bg-amber-100 border-amber-600 text-amber-800')
-                : ui.btn
-                }`}
-            >
-              {isArchived ? <Lock size={12} /> : <Unlock size={12} />}
-              <span>{isArchived ? 'Arsip (Read-Only)' : 'Kunci Arsip'}</span>
-            </button>
+            {!isViewerMode && (
+              <>
+                <button
+                  onClick={() => {
+                    const maxY = Math.max(...appData.years.map(y => parseInt(y, 10) || 2026));
+                    setNewYearVal(String(maxY + 1));
+                    setNewYearModalOpen(true);
+                  }}
+                  className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded-[4px] border transition ${ui.btn}`}
+                >
+                  + Tahun Baru
+                </button>
+                <button
+                  onClick={toggleArchiveMode}
+                  className={`inline-flex items-center gap-1.5 px-2 py-1 text-[11px] font-semibold rounded-[4px] border transition ${isArchived
+                    ? (isDark ? 'bg-amber-500/15 border-amber-500 text-amber-400' : 'bg-amber-100 border-amber-600 text-amber-800')
+                    : ui.btn
+                    }`}
+                >
+                  {isArchived ? <Lock size={12} /> : <Unlock size={12} />}
+                  <span>{isArchived ? 'Arsip (Read-Only)' : 'Kunci Arsip'}</span>
+                </button>
+              </>
+            )}
           </div>
 
           {/* Center: 3-Tab Navigation */}
@@ -1018,15 +1042,27 @@ export default function App() {
           </nav>
 
           {/* Right: Actions */}
-          <div className="flex items-center gap-1.5 py-1.5">
-            <button
-              disabled={isArchived}
-              onClick={() => setDesignModal({ open: true, editId: null, preset: {} })}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold rounded-[4px] border transition disabled:opacity-45 disabled:pointer-events-none ${ui.btnPrimary}`}
-            >
-              <Plus size={14} />
-              <span>Desain Baru</span>
-            </button>
+          <div className="flex items-center gap-1.5 py-1.5 flex-wrap">
+            {authSession?.username && (
+              <div className={`hidden md:inline-flex items-center gap-1.5 px-2 py-1 rounded-[4px] border text-[11px] font-mono ${ui.subtle} ${ui.border}`}>
+                <span className={ui.textSec}>@{authSession.username}</span>
+                {isViewerMode && (
+                  <span className={`px-1.5 py-0.5 rounded-[2px] text-[10px] font-bold tracking-wide ${isDark ? 'bg-blue-500/20 text-blue-300 border border-blue-500/40' : 'bg-blue-100 text-blue-800 border border-blue-300'}`}>
+                    VIEWER (READ-ONLY)
+                  </span>
+                )}
+              </div>
+            )}
+            {!isViewerMode && (
+              <button
+                disabled={isReadOnly}
+                onClick={() => setDesignModal({ open: true, editId: null, preset: {} })}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold rounded-[4px] border transition disabled:opacity-45 disabled:pointer-events-none ${ui.btnPrimary}`}
+              >
+                <Plus size={14} />
+                <span>Desain Baru</span>
+              </button>
+            )}
             <button
               onClick={() => setGithubModalOpen(true)}
               title={
@@ -1074,6 +1110,17 @@ export default function App() {
         </div>
       </header>
 
+      {/* Viewer Mode Read-Only Banner */}
+      {isViewerMode && (
+        <div className={`border-b px-4 py-1.5 text-[12px] ${isDark ? 'bg-blue-500/15 border-blue-500/40 text-blue-200' : 'bg-blue-50 border-blue-300 text-blue-900'}`}>
+          <div className="max-w-[1520px] mx-auto flex items-center justify-between gap-3 flex-wrap">
+            <span>
+              <strong>Mode Viewer (Read-Only):</strong> Akun Anda (<span className="font-mono font-semibold">@{authSession?.username || 'viewer'}</span>) memiliki akses Lihat &amp; Unduh saja. Hanya Tim Mekanik dengan hak akses Write di GitHub yang dapat menambah atau mengubah desain.
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* Archive Read-Only Banner */}
       {isArchived && (
         <div className={`border-b px-4 py-1.5 text-[12px] ${isDark ? 'bg-amber-500/15 border-amber-500 text-amber-300' : 'bg-amber-100 border-amber-600 text-amber-900'}`}>
@@ -1081,9 +1128,11 @@ export default function App() {
             <span>
               <strong>Mode Arsip (Read-Only):</strong> Folder tahun <span className="font-mono font-semibold">{activeYear}</span> dikunci sesuai Aturan Global #4 agar riwayat desain tidak berubah.
             </span>
-            <button onClick={toggleArchiveMode} className={`px-2 py-0.5 text-[11px] font-semibold rounded-[4px] border ${ui.btn}`}>
-              Buka Kunci
-            </button>
+            {!isViewerMode && (
+              <button onClick={toggleArchiveMode} className={`px-2 py-0.5 text-[11px] font-semibold rounded-[4px] border ${ui.btn}`}>
+                Buka Kunci
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -1196,7 +1245,7 @@ export default function App() {
                   <InspectorPanel
                     node={nodeMap[selectedNodeId] || flatNodes[0]}
                     yearDesigns={yearDesigns}
-                    isArchived={isArchived}
+                    isArchived={isReadOnly}
                     ghConfig={ghConfig}
                     isDark={isDark}
                     ui={ui}
@@ -1220,7 +1269,7 @@ export default function App() {
                 selectedFamily={selectedLineageFamily}
                 onSelectFamily={setSelectedLineageFamily}
                 variantFilter={variantFilter}
-                isArchived={isArchived}
+                isArchived={isReadOnly}
                 isDark={isDark}
                 ui={ui}
                 onAddVersion={(preset) => setDesignModal({ open: true, editId: null, preset })}
@@ -1260,7 +1309,7 @@ export default function App() {
                   fltStatus={fltStatus}
                   fltDesigner={fltDesigner}
                   quickSearch={quickSearch.trim().toLowerCase()}
-                  isArchived={isArchived}
+                  isArchived={isReadOnly}
                   isDark={isDark}
                   ui={ui}
                   onContinue={(d) => setDesignModal({
@@ -1293,7 +1342,7 @@ export default function App() {
               setPaletteState={setPaletteState}
               showPalettePopover={showPalettePopover}
               setShowPalettePopover={setShowPalettePopover}
-              isArchived={isArchived}
+              isArchived={isReadOnly}
               isDark={isDark}
               ui={ui}
               openAutoFix={openAutoFix}
@@ -1327,7 +1376,7 @@ export default function App() {
               importJSON={importJSON}
               exportCSV={exportCSV}
               importCSV={importCSV}
-              isArchived={isArchived}
+              isArchived={isReadOnly}
               setConfirmState={setConfirmState}
               isDark={isDark}
               ui={ui}
@@ -1365,6 +1414,7 @@ export default function App() {
           ghScanRepo={ghScanRepo}
           ghPullData={ghPullData}
           ghPushData={ghPushData}
+          isViewerMode={isViewerMode}
           downloadingKey={downloadingKey}
           onDownloadZip={downloadRepoZipFromGithub}
           pushToast={pushToast}

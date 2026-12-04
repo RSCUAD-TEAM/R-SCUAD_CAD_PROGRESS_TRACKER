@@ -158,69 +158,77 @@ export default function GuideView({
               <button onClick={exportJSON} className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-[4px] border ${ui.btn}`}>
                 <Download size={11} /> Ekspor JSON
               </button>
-              <label className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-[4px] border cursor-pointer ${ui.btn}`}>
-                <Upload size={11} /> Impor JSON
-                <input type="file" accept=".json" className="hidden" onChange={importJSON} />
-              </label>
-              <button
-                onClick={() => setConfirmState({
-                  open: true,
-                  title: 'Reset Data ke Default?',
-                  msg: 'Seluruh perubahan lokal akan diganti dengan data awal R-SCUAD 2026.',
-                  onConfirm: () => {
-                    const seed = getSeedData();
-                    setAppData(seed);
-                    setActiveYear('2026');
-                    pushToast('Data direset ke default.', 'info');
-                  }
-                })}
-                className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-[4px] border ${ui.btnDanger}`}
-              >
-                <RotateCcw size={11} /> Reset
-              </button>
+              {!isArchived && (
+                <>
+                  <label className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-[4px] border cursor-pointer ${ui.btn}`}>
+                    <Upload size={11} /> Impor JSON
+                    <input type="file" accept=".json" className="hidden" onChange={importJSON} />
+                  </label>
+                  <button
+                    onClick={() => setConfirmState({
+                      open: true,
+                      title: 'Reset Data ke Default?',
+                      msg: 'Seluruh perubahan lokal akan diganti dengan data awal R-SCUAD 2026.',
+                      onConfirm: () => {
+                        const seed = getSeedData();
+                        setAppData(seed);
+                        setActiveYear('2026');
+                        pushToast('Data direset ke default.', 'info');
+                      }
+                    })}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-[4px] border ${ui.btnDanger}`}
+                  >
+                    <RotateCcw size={11} /> Reset
+                  </button>
+                </>
+              )}
             </div>
           </div>
           <div className="p-3.5 flex flex-col gap-4">
             {/* Desainer */}
             <div>
               <label className={`block text-[11px] font-semibold mb-1.5 ${ui.textSec}`}>Daftar Desainer Mekanik</label>
-              <div className="flex gap-1.5">
-                <input
-                  type="text"
-                  value={newDesignerInput}
-                  onChange={(e) => setNewDesignerInput(e.target.value)}
-                  placeholder="Tambah nama desainer..."
-                  className={`flex-1 px-2.5 py-1.5 text-[12px] rounded-[4px] border outline-none ${ui.input}`}
-                />
-                <button
-                  onClick={() => {
-                    const v = newDesignerInput.trim();
-                    if (!v || appData.masterData.designers.includes(v)) return;
-                    setAppData(prev => ({ ...prev, masterData: { ...prev.masterData, designers: [...prev.masterData.designers, v] } }));
-                    setNewDesignerInput('');
-                    pushToast(`"${v}" ditambahkan.`, 'success');
-                  }}
-                  className={`px-3 py-1.5 text-[12px] font-semibold rounded-[4px] border ${ui.btnPrimary}`}
-                >
-                  Tambah
-                </button>
-              </div>
+              {!isArchived && (
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={newDesignerInput}
+                    onChange={(e) => setNewDesignerInput(e.target.value)}
+                    placeholder="Tambah nama desainer..."
+                    className={`flex-1 px-2.5 py-1.5 text-[12px] rounded-[4px] border outline-none ${ui.input}`}
+                  />
+                  <button
+                    onClick={() => {
+                      const v = newDesignerInput.trim();
+                      if (!v || appData.masterData.designers.includes(v)) return;
+                      setAppData(prev => ({ ...prev, masterData: { ...prev.masterData, designers: [...prev.masterData.designers, v] } }));
+                      setNewDesignerInput('');
+                      pushToast(`"${v}" ditambahkan.`, 'success');
+                    }}
+                    className={`px-3 py-1.5 text-[12px] font-semibold rounded-[4px] border ${ui.btnPrimary}`}
+                  >
+                    Tambah
+                  </button>
+                </div>
+              )}
               <ul className={`mt-2 rounded-[4px] border max-h-44 overflow-y-auto divide-y ${ui.border} ${isDark ? 'divide-[#2A2F38]' : 'divide-[#DCDFE4]'}`}>
                 {appData.masterData.designers.map((item, idx) => (
                   <li key={item} className="px-2.5 py-1.5 flex items-center justify-between text-[12px]">
                     <span>{item}</span>
-                    <button
-                      onClick={() => {
-                        if (appData.masterData.designers.length <= 1) { pushToast('Minimal 1 desainer tersisa.', 'error'); return; }
-                        setAppData(prev => ({
-                          ...prev,
-                          masterData: { ...prev.masterData, designers: prev.masterData.designers.filter((_, i) => i !== idx) }
-                        }));
-                      }}
-                      className={`px-2 py-0.5 text-[11px] font-semibold rounded-[4px] border ${ui.btnDanger}`}
-                    >
-                      Hapus
-                    </button>
+                    {!isArchived && (
+                      <button
+                        onClick={() => {
+                          if (appData.masterData.designers.length <= 1) { pushToast('Minimal 1 desainer tersisa.', 'error'); return; }
+                          setAppData(prev => ({
+                            ...prev,
+                            masterData: { ...prev.masterData, designers: prev.masterData.designers.filter((_, i) => i !== idx) }
+                          }));
+                        }}
+                        className={`px-2 py-0.5 text-[11px] font-semibold rounded-[4px] border ${ui.btnDanger}`}
+                      >
+                        Hapus
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -229,43 +237,47 @@ export default function GuideView({
             {/* Material */}
             <div>
               <label className={`block text-[11px] font-semibold mb-1.5 ${ui.textSec}`}>Daftar Material Manufaktur</label>
-              <div className="flex gap-1.5">
-                <input
-                  type="text"
-                  value={newMaterialInput}
-                  onChange={(e) => setNewMaterialInput(e.target.value)}
-                  placeholder="Tambah material..."
-                  className={`flex-1 px-2.5 py-1.5 text-[12px] rounded-[4px] border outline-none ${ui.input}`}
-                />
-                <button
-                  onClick={() => {
-                    const v = newMaterialInput.trim();
-                    if (!v || appData.masterData.materials.includes(v)) return;
-                    setAppData(prev => ({ ...prev, masterData: { ...prev.masterData, materials: [...prev.masterData.materials, v] } }));
-                    setNewMaterialInput('');
-                    pushToast(`"${v}" ditambahkan.`, 'success');
-                  }}
-                  className={`px-3 py-1.5 text-[12px] font-semibold rounded-[4px] border ${ui.btnPrimary}`}
-                >
-                  Tambah
-                </button>
-              </div>
+              {!isArchived && (
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={newMaterialInput}
+                    onChange={(e) => setNewMaterialInput(e.target.value)}
+                    placeholder="Tambah material..."
+                    className={`flex-1 px-2.5 py-1.5 text-[12px] rounded-[4px] border outline-none ${ui.input}`}
+                  />
+                  <button
+                    onClick={() => {
+                      const v = newMaterialInput.trim();
+                      if (!v || appData.masterData.materials.includes(v)) return;
+                      setAppData(prev => ({ ...prev, masterData: { ...prev.masterData, materials: [...prev.masterData.materials, v] } }));
+                      setNewMaterialInput('');
+                      pushToast(`"${v}" ditambahkan.`, 'success');
+                    }}
+                    className={`px-3 py-1.5 text-[12px] font-semibold rounded-[4px] border ${ui.btnPrimary}`}
+                  >
+                    Tambah
+                  </button>
+                </div>
+              )}
               <ul className={`mt-2 rounded-[4px] border max-h-44 overflow-y-auto divide-y ${ui.border} ${isDark ? 'divide-[#2A2F38]' : 'divide-[#DCDFE4]'}`}>
                 {appData.masterData.materials.map((item, idx) => (
                   <li key={item} className="px-2.5 py-1.5 flex items-center justify-between text-[12px]">
                     <span>{item}</span>
-                    <button
-                      onClick={() => {
-                        if (appData.masterData.materials.length <= 1) { pushToast('Minimal 1 material tersisa.', 'error'); return; }
-                        setAppData(prev => ({
-                          ...prev,
-                          masterData: { ...prev.masterData, materials: prev.masterData.materials.filter((_, i) => i !== idx) }
-                        }));
-                      }}
-                      className={`px-2 py-0.5 text-[11px] font-semibold rounded-[4px] border ${ui.btnDanger}`}
-                    >
-                      Hapus
-                    </button>
+                    {!isArchived && (
+                      <button
+                        onClick={() => {
+                          if (appData.masterData.materials.length <= 1) { pushToast('Minimal 1 material tersisa.', 'error'); return; }
+                          setAppData(prev => ({
+                            ...prev,
+                            masterData: { ...prev.masterData, materials: prev.masterData.materials.filter((_, i) => i !== idx) }
+                          }));
+                        }}
+                        className={`px-2 py-0.5 text-[11px] font-semibold rounded-[4px] border ${ui.btnDanger}`}
+                      >
+                        Hapus
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>
