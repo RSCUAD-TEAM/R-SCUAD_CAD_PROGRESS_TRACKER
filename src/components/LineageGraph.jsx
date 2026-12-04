@@ -176,7 +176,7 @@ export default function LineageGraphView({ yearDesigns, families, selectedFamily
                           {d.hasDxf && <span className={`px-1.5 py-0.5 rounded-[2px] border font-mono text-[10px] ${ui.subtle} ${ui.border}`}>.DXF</span>}
                         </div>
                         <div className={`p-1.5 rounded-[4px] border border-l-[3px] border-l-amber-500 text-[11px] leading-snug ${isDark ? 'bg-amber-500/10 border-amber-500/30 text-amber-200' : 'bg-amber-50/80 border-amber-300 text-amber-950'}`}>
-                          <span className="font-semibold">Alasan / Masalah:</span> {d.reason || '—'}
+                          <span className="font-semibold">Masalah Sebelumnya:</span> {d.reason || '—'}
                         </div>
                         <div className={`text-[11.5px] leading-snug ${ui.textSec}`}>
                           <span className="font-semibold">Solusi:</span> {d.notes || '—'}

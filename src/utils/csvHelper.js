@@ -14,7 +14,7 @@ const CSV_HEADERS = [
   'Komersial',
   'STEP',
   'DXF',
-  'Alasan / Masalah',
+  'Masalah Sebelumnya',
   'Catatan'
 ];
 
@@ -128,7 +128,7 @@ export function parseCsvToDesigns(csvText, { activeYear, defaultDesigner, defaul
   const iComm = idx('komersial', 'iscommercial');
   const iStep = idx('step', '.step', 'hasstep');
   const iDxf = idx('dxf', '.dxf', 'hasdxf');
-  const iReason = idx('alasan / masalah', 'alasan', 'masalah', 'reason');
+  const iReason = idx('masalah sebelumnya', 'alasan / masalah', 'alasan', 'masalah', 'reason');
   const iNotes = idx('catatan', 'notes', 'changelog');
 
   if (iFileName === -1) {

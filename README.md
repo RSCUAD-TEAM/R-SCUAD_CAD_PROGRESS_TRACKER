@@ -13,9 +13,9 @@ Aplikasi web **Product Lifecycle Management (PLM)** bergaya *Swiss Industrial En
    - Token tidak pernah disimpan di source code — hanya disimpan di `localStorage` browser lokal dan otomatis dihapus saat menekan tombol **Keluar**.
 
 2. **Tab 1 — Tracker Perkembangan**
-   - **1. Struktur Assembly**: Penjelajah hierarki folder `R-SCUAD-BASE-DESIGN/<TAHUN>/` dan panel **Inspector Properti CAD** di sebelah kanan (menampilkan blok **Alasan / Masalah Sebelumnya** di atas **Solusi / Revisi** pada tiap kartu revisi).
-   - **2. Alur Versi (Tali)**: Visualisasi diagram SVG rantai revisi (`V1 → V2 → V3`) tiap keluarga part/assembly lengkap dengan kotak **Alasan / Masalah** & **Solusi**, serta aksi tambah versi lanjutan, edit, dan hapus.
-   - **3. Tabel Tracker**: Filter berdasarkan Assembly (`ROOT`, `BODY`, `HAND`, `HEAD`, `LEG`, `DESIGN_KEEPER`), Tipe File (`.SLDASM`/`.SLDPRT`), Status (`Draft`, `Review`, `Revisi`, `Approved`, `Manufaktur`), Desainer, Varian (`BASE-ROBOT` / `BASE-ROBOT-KEEPER`), kolom **Alasan / Masalah Sebelumnya**, dan pencarian cepat (termasuk kata kunci masalah/revisi).
+   - **1. Struktur Assembly**: Penjelajah hierarki folder `R-SCUAD-BASE-DESIGN/<TAHUN>/` dan panel **Inspector Properti CAD** di sebelah kanan (menampilkan blok **Masalah Sebelumnya** di atas **Solusi / Revisi** pada tiap kartu revisi).
+   - **2. Alur Versi (Tali)**: Visualisasi diagram SVG rantai revisi (`V1 → V2 → V3`) tiap keluarga part/assembly lengkap dengan kotak **Masalah Sebelumnya** & **Solusi**, serta aksi tambah versi lanjutan, edit, dan hapus.
+   - **3. Tabel Tracker**: Filter berdasarkan Assembly (`ROOT`, `BODY`, `HAND`, `HEAD`, `LEG`, `DESIGN_KEEPER`), Tipe File (`.SLDASM`/`.SLDPRT`), Status (`Draft`, `Review`, `Revisi`, `Approved`, `Manufaktur`), Desainer, Varian (`BASE-ROBOT` / `BASE-ROBOT-KEEPER`), kolom **Masalah Sebelumnya**, dan pencarian cepat (termasuk kata kunci masalah/revisi).
 
 3. **Tab 2 — Dashboard**
    - 4 KPI utama (Total Desain & Revisi, Tingkat Persetujuan, Kepatuhan Penamaan Global, Kesiapan Manufaktur `.STEP/.DXF`).

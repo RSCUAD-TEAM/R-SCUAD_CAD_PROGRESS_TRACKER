@@ -258,7 +258,7 @@ export function DesignFormModal({ editDesign, preset, activeYear, flatNodes, nod
         </div>
 
         <div>
-          <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Alasan / Masalah Sebelumnya *</label>
+          <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Masalah Sebelumnya *</label>
           <textarea
             required
             rows={2}
