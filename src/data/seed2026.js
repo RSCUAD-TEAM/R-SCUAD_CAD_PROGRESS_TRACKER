@@ -208,6 +208,7 @@ export function getSeedData() {
         versionFolder: 'V1', fileType: 'SLDPRT', variant: 'BASE-ROBOT', family: 'LOWER_ARM',
         fileName: 'L_LOWER_ARM.SLDPRT', parentId: null, designer: 'Rafi Pratama', date: '2025-11-18',
         material: 'PLA+ (3D Print)', status: 'Approved', isCommercial: false, hasStep: true, hasDxf: false,
+        reason: 'Desain awal musim 2026; menggantikan lengan 2025 yang masih menggunakan dudukan servo non-standar.',
         notes: 'Geometri awal lower arm kiri dengan dudukan horn MX-28 standar.'
       },
       {
@@ -215,6 +216,7 @@ export function getSeedData() {
         versionFolder: 'V2', fileType: 'SLDPRT', variant: 'BASE-ROBOT', family: 'LOWER_ARM',
         fileName: 'L_LOWER_ARM.SLDPRT', parentId: 'd-01', designer: 'Dimas Saputra', date: '2026-01-22',
         material: 'Aluminium 6061-T6', status: 'Manufaktur', isCommercial: false, hasStep: true, hasDxf: true,
+        reason: 'Versi V1 PLA+ terlalu lentur dan mengalami retak di pangkal horn saat uji jatuh.',
         notes: 'Pengurangan bobot 18% melalui pocketing truss dan penambahan fillet R3.'
       },
       {
@@ -222,6 +224,7 @@ export function getSeedData() {
         versionFolder: 'KEEPER', fileType: 'SLDPRT', variant: 'BASE-ROBOT-KEEPER', family: 'LOWER_ARM',
         fileName: 'L_LOWER_ARM_KEEPER.SLDPRT', parentId: 'd-01', designer: 'Arvin Mahmud', date: '2026-02-14',
         material: 'Carbon Fiber 2mm', status: 'Review', isCommercial: false, hasStep: true, hasDxf: true,
+        reason: 'Jangkauan lengan BASE-ROBOT kurang panjang untuk memblokir tembakan sudut kiper.',
         notes: 'Cabang khusus kiper: rentang lengan diperpanjang +45mm dengan penguat rib.'
       },
       {
@@ -229,6 +232,7 @@ export function getSeedData() {
         versionFolder: 'V1', fileType: 'SLDASM', variant: 'BASE-ROBOT', family: 'BODY_ASSEMBLY',
         fileName: 'BODY_ASSEMBLY.SLDASM', parentId: null, designer: 'Arvin Mahmud', date: '2025-12-09',
         material: 'Aluminium 6061-T6', status: 'Approved', isCommercial: false, hasStep: true, hasDxf: false,
+        reason: 'Perlu integrasi rangka baru untuk menampung baterai 4S dan Jetson dengan pusat massa lebih rendah.',
         notes: 'Integrasi BASE_BODY, BATTERY 4S, MINI_PC Jetson, dan damper depan/belakang.'
       },
       {
@@ -236,6 +240,7 @@ export function getSeedData() {
         versionFolder: 'V1', fileType: 'SLDPRT', variant: 'BASE-ROBOT', family: 'NECK_LOCK',
         fileName: 'U_NECK_LOCK.SLDPRT', parentId: null, designer: 'Nadia Kusuma', date: '2026-01-10',
         material: 'PETG-CF (3D Print)', status: 'Approved', isCommercial: false, hasStep: true, hasDxf: false,
+        reason: 'Leher servo pan-tilt sering bergeser dan menerima beban kejut langsung saat robot terjatuh.',
         notes: 'Kunci leher awal untuk meredam getaran saat robot jatuh.'
       },
       {
@@ -243,6 +248,7 @@ export function getSeedData() {
         versionFolder: 'V2', fileType: 'SLDPRT', variant: 'BASE-ROBOT', family: 'NECK_LOCK',
         fileName: 'U_NECK_LOCK.SLDPRT', parentId: 'd-05', designer: 'Nadia Kusuma', date: '2026-03-05',
         material: 'Aluminium 6061-T6', status: 'Revisi', isCommercial: false, hasStep: false, hasDxf: false,
+        reason: 'Lubang baut M3 pada V1 terlalu sempit pasca cetak sehingga baut sulit masuk saat perakitan.',
         notes: 'Penyesuaian toleransi lubang baut M3 +0.15mm agar mudah dirakit.'
       },
       {
@@ -250,6 +256,7 @@ export function getSeedData() {
         versionFolder: 'V1', fileType: 'SLDASM', variant: 'BASE-ROBOT', family: 'HEAD_ASSEMBLY',
         fileName: 'HEAD_ASSEMBLY.SLDASM', parentId: null, designer: 'Bagas Wijaya', date: '2026-02-02',
         material: 'PLA+ (3D Print)', status: 'Review', isCommercial: false, hasStep: true, hasDxf: false,
+        reason: 'Sudut pandang kamera generasi sebelumnya terlalu sempit untuk mendeteksi bola dekat kaki.',
         notes: 'Assembly kepala lengkap dengan kamera wide-angle dan servo pan-tilt MX-28.'
       },
       {
@@ -257,6 +264,7 @@ export function getSeedData() {
         versionFolder: 'V1', fileType: 'SLDPRT', variant: 'BASE-ROBOT', family: 'COVER_HEAD',
         fileName: 'COVER_HEAD_V1.SLDPRT', parentId: null, designer: 'Bagas Wijaya', date: '2026-03-19',
         material: 'PLA+ (3D Print)', status: 'Draft', isCommercial: false, hasStep: false, hasDxf: false,
+        reason: 'Board kamera dan kabel di kepala masih terbuka dan rentan terkena benturan bola.',
         notes: 'Draft penutup kepala (contoh pelanggaran penamaan _V1 untuk uji Audit Global).'
       },
       {
@@ -264,6 +272,7 @@ export function getSeedData() {
         versionFolder: 'V1', fileType: 'SLDASM', variant: 'BASE-ROBOT', family: 'L_LEG_ASSEMBLY',
         fileName: 'L_LEG_ASSEMBLY.SLDASM', parentId: null, designer: 'Dimas Saputra', date: '2026-04-08',
         material: 'Aluminium 7075', status: 'Manufaktur', isCommercial: false, hasStep: true, hasDxf: true,
+        reason: 'Struktur kaki lama mengalami backlash tinggi pada sendi lutut saat menendang bola.',
         notes: 'Sub-assembly kaki kiri dengan 6-DOF MX-106 & MX-64 siap produksi CNC.'
       },
       {
@@ -271,6 +280,7 @@ export function getSeedData() {
         versionFolder: 'V2', fileType: 'SLDPRT', variant: 'BASE-ROBOT', family: 'LEG_BALANCE',
         fileName: 'L_LEG_BALANCE.SLDPRT', parentId: null, designer: 'Rafi Pratama', date: '2026-05-12',
         material: 'Aluminium 6061-T6', status: 'Approved', isCommercial: false, hasStep: true, hasDxf: true,
+        reason: 'Robot sering kehilangan keseimbangan ke samping saat menumpu satu kaki untuk menendang.',
         notes: 'Penyeimbang ankle versi 2 dengan sudut kemiringan optimal untuk tendangan.'
       },
       {
@@ -278,6 +288,7 @@ export function getSeedData() {
         versionFolder: 'V1', fileType: 'SLDPRT', variant: 'BASE-ROBOT-KEEPER', family: 'COVER_JETSON_BOTIS',
         fileName: 'B_COVER_JETSON_BOTIS.SLDPRT', parentId: null, designer: 'Arvin Mahmud', date: '2026-06-03',
         material: 'PETG-CF (3D Print)', status: 'Review', isCommercial: false, hasStep: true, hasDxf: false,
+        reason: 'Jetson pada robot kiper sering overheating dan rawan terbentur lantai saat diving ke belakang.',
         notes: 'Pelindung Jetson khusus robot kiper dengan ventilasi tambahan dan bumper belakang.'
       },
       {
@@ -285,6 +296,7 @@ export function getSeedData() {
         versionFolder: 'V1', fileType: 'SLDASM', variant: 'BASE-ROBOT', family: 'ROBOT_ASSEMBLY',
         fileName: 'ROBOT_ASSEMBLY.SLDASM', parentId: null, designer: 'Arvin Mahmud', date: '2026-07-15',
         material: 'Aluminium 6061-T6', status: 'Approved', isCommercial: false, hasStep: true, hasDxf: false,
+        reason: 'Konsolidasi seluruh sub-assembly 2026 untuk uji interferensi menyeluruh dan kalkulasi CoM.',
         notes: 'Assembly puncak robot utama 2026 menggabungkan BODY, HAND, HEAD, dan LEG.'
       }
     ]

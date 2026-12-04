@@ -14,6 +14,7 @@ const CSV_HEADERS = [
   'Komersial',
   'STEP',
   'DXF',
+  'Alasan / Masalah',
   'Catatan'
 ];
 
@@ -44,6 +45,7 @@ export function designsToCsv(designs) {
       d.isCommercial ? 'YA' : 'TIDAK',
       d.hasStep ? 'YA' : 'TIDAK',
       d.hasDxf ? 'YA' : 'TIDAK',
+      d.reason || '',
       d.notes || ''
     ].map(escapeCsvCell).join(',');
     rows.push(line);
@@ -126,6 +128,7 @@ export function parseCsvToDesigns(csvText, { activeYear, defaultDesigner, defaul
   const iComm = idx('komersial', 'iscommercial');
   const iStep = idx('step', '.step', 'hasstep');
   const iDxf = idx('dxf', '.dxf', 'hasdxf');
+  const iReason = idx('alasan / masalah', 'alasan', 'masalah', 'reason');
   const iNotes = idx('catatan', 'notes', 'changelog');
 
   if (iFileName === -1) {
@@ -158,6 +161,7 @@ export function parseCsvToDesigns(csvText, { activeYear, defaultDesigner, defaul
       isCommercial: iComm >= 0 ? parseBool(r[iComm]) : false,
       hasStep: iStep >= 0 ? parseBool(r[iStep]) : false,
       hasDxf: iDxf >= 0 ? parseBool(r[iDxf]) : false,
+      reason: (iReason >= 0 && r[iReason]) ? r[iReason].trim() : '',
       notes: (iNotes >= 0 && r[iNotes]) ? r[iNotes].trim() : 'Diimpor dari CSV/Spreadsheet'
     };
   }).filter(d => d.fileName);

@@ -26,7 +26,7 @@ export function ModalShell({ title, small, onClose, footer, children, ui }) {
 
 export function DesignFormModal({ editDesign, preset, activeYear, flatNodes, nodeMap, yearDesigns, families, masterData, isDark, ui, onClose, onSave }) {
   const [form, setForm] = useState(() => {
-    if (editDesign) return { ...editDesign };
+    if (editDesign) return { reason: '', ...editDesign };
     const fam = (preset.family || '').toUpperCase();
     const count = fam ? yearDesigns.filter(x => x.family === fam).length : 0;
     const fType = preset.fileType || 'SLDPRT';
@@ -47,6 +47,7 @@ export function DesignFormModal({ editDesign, preset, activeYear, flatNodes, nod
       isCommercial: false,
       hasStep: false,
       hasDxf: false,
+      reason: '',
       notes: ''
     };
   });
@@ -109,6 +110,7 @@ export function DesignFormModal({ editDesign, preset, activeYear, flatNodes, nod
       parentId: form.parentId || null,
       hasStep: form.hasStep || !!stepFile,
       hasDxf: form.hasDxf || !!dxfFile,
+      reason: (form.reason || '').trim(),
       notes: form.notes.trim()
     };
 
@@ -256,7 +258,19 @@ export function DesignFormModal({ editDesign, preset, activeYear, flatNodes, nod
         </div>
 
         <div>
-          <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Catatan Revisi / Changelog *</label>
+          <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Alasan / Masalah Sebelumnya *</label>
+          <textarea
+            required
+            rows={2}
+            value={form.reason || ''}
+            onChange={(e) => setForm({ ...form, reason: e.target.value })}
+            placeholder="Contoh: Part V1 retak saat jatuh, interference dengan servo MX-64, atau terlalu berat..."
+            className={`w-full px-2.5 py-1.5 text-[12px] rounded-[4px] border outline-none ${ui.input}`}
+          />
+        </div>
+
+        <div>
+          <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Catatan Revisi / Solusi (Changelog) *</label>
           <textarea required rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Jelaskan perubahan geometri, mate, toleransi, atau bobot..." className={`w-full px-2.5 py-1.5 text-[12px] rounded-[4px] border outline-none ${ui.input}`} />
         </div>
 

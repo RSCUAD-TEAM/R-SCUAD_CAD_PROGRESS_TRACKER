@@ -17,7 +17,7 @@ export default function TrackerTableView({ yearDesigns, variantFilter, fltAssemb
       if (fltType !== 'ALL' && d.fileType !== fltType) return false;
       if (fltStatus !== 'ALL' && d.status !== fltStatus) return false;
       if (fltDesigner !== 'ALL' && d.designer !== fltDesigner) return false;
-      if (quickSearch && !`${d.fileName} ${d.folderPath} ${d.family} ${d.designer} ${d.notes}`.toLowerCase().includes(quickSearch)) return false;
+      if (quickSearch && !`${d.fileName} ${d.folderPath} ${d.family} ${d.designer} ${d.reason || ''} ${d.notes || ''}`.toLowerCase().includes(quickSearch)) return false;
       return true;
     }).sort((a, b) => new Date(b.date) - new Date(a.date));
   }, [yearDesigns, variantFilter, fltAssembly, fltType, fltStatus, fltDesigner, quickSearch]);
@@ -31,8 +31,8 @@ export default function TrackerTableView({ yearDesigns, variantFilter, fltAssemb
       <table className="w-full border-collapse text-[12px] text-left">
         <thead className={ui.subtle}>
           <tr className={`border-b ${ui.border}`}>
-            {['Nama File & Path', 'Versi', 'Induk (Tali Dari)', 'Tipe', 'Varian', 'Desainer', 'Tanggal', 'Status', 'Kepatuhan', 'Output', 'Aksi'].map((h, i) => (
-              <th key={h} className={`px-2.5 py-2 text-[11px] font-semibold uppercase tracking-wide whitespace-nowrap ${ui.textSec} ${i === 10 ? 'text-right' : ''}`}>{h}</th>
+            {['Nama File & Path', 'Versi', 'Induk (Tali Dari)', 'Alasan / Masalah Sebelumnya', 'Tipe', 'Varian', 'Desainer', 'Tanggal', 'Status', 'Kepatuhan', 'Output', 'Aksi'].map((h, i) => (
+              <th key={h} className={`px-2.5 py-2 text-[11px] font-semibold uppercase tracking-wide whitespace-nowrap ${ui.textSec} ${i === 11 ? 'text-right' : ''}`}>{h}</th>
             ))}
           </tr>
         </thead>
@@ -48,6 +48,9 @@ export default function TrackerTableView({ yearDesigns, variantFilter, fltAssemb
                 </td>
                 <td className="px-2.5 py-2 font-mono">{d.versionFolder}/</td>
                 <td className={`px-2.5 py-2 font-mono ${ui.textSec}`}>{p ? `${p.versionFolder}/ (${p.designer})` : '—'}</td>
+                <td className={`px-2.5 py-2 text-[11.5px] max-w-[240px] leading-snug ${d.reason ? ui.textSec : ui.textMuted}`}>
+                  {d.reason || '—'}
+                </td>
                 <td className="px-2.5 py-2">
                   <span className={`px-1.5 py-0.5 rounded-[2px] font-mono text-[10px] font-semibold ${d.fileType === 'SLDASM' ? (isDark ? 'bg-indigo-500/15 text-indigo-300' : 'bg-indigo-100 text-indigo-800') : `${ui.subtle} ${ui.textSec}`}`}>
                     {d.fileType}
