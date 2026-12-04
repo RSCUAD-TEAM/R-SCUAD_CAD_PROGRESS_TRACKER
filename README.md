@@ -6,9 +6,10 @@ Aplikasi web **Product Lifecycle Management (PLM)** bergaya *Swiss Industrial En
 
 ## Fitur Utama
 
-1. **Gerbang Login Repo Private (`PrivateRepoLoginGate`)**
+1. **Gerbang Login Repo Private (`PrivateRepoLoginGate`) & Role-Based Access**
    - Workspace terkunci sebelum pengguna login menggunakan **GitHub Fine-grained Personal Access Token (PAT)**.
-   - Target repository dikunci ke `arvinmahmud24/R-SCUAD_CAD_Progress_Tracker` (branch `main`, file `2026/tracker_data.json`).
+   - Target repository dikunci ke `arvinmahmud24/R-SCUAD_CAD_Progress_Tracker` (branch `main`, file `2026/tracker_data.json`) melalui `LOCKED_REPO` di `src/data/seed2026.js` *(dapat diarahkan ke GitHub Organization tim agar pembagian role `Read` vs `Write` aktif)*.
+   - **Mode Viewer (Read-Only) Otomatis**: Aplikasi membaca `permissions.push` dari GitHub API. Anggota dengan akses **Read** otomatis masuk ke Mode Viewer (menampilkan badge `VIEWER (READ-ONLY)` di samping `@username` dan banner info), sehingga tombol ubah/hapus/push disembunyikan sementara fitur **Lihat**, **Filter**, **Cari**, **Ekspor CSV/JSON**, **Unduh File CAD**, dan **Unduh Repo (.ZIP)** tetap aktif penuh.
    - Token tidak pernah disimpan di source code — hanya disimpan di `localStorage` browser lokal dan otomatis dihapus saat menekan tombol **Keluar**.
 
 2. **Tab 1 — Tracker Perkembangan**
@@ -94,9 +95,11 @@ Perintah lainnya:
 
 1. Di GitHub, buka **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**.
 2. Pada **Repository access**, pilih **Only select repositories** → `arvinmahmud24/R-SCUAD_CAD_Progress_Tracker`.
-3. Pada **Permissions → Repository permissions**, aktifkan **Contents: Read and write** (dan **Metadata: Read-only**).
+3. Pada **Permissions → Repository permissions**:
+   - **Tim Mekanik (Write)**: aktifkan **Contents: Read and write** (dan **Metadata: Read-only**).
+   - **Non-Mekanik / Viewer (Read-Only)**: cukup **Contents: Read-only** (dan **Metadata: Read-only**) — aplikasi otomatis masuk ke **Mode Viewer (Read-Only)**.
 4. Salin token (`github_pat_...`), buka aplikasi, tempelkan pada kolom PAT, lalu klik **Masuk & Sinkronkan**.
-5. Untuk menyimpan perubahan data ke repository tim, klik **GitHub Sync → 3. Push ke GitHub**.
+5. Untuk menyimpan perubahan data ke repository tim (khusus akses Write), klik **GitHub Sync → 3. Push ke GitHub**.
 
 ---
 
