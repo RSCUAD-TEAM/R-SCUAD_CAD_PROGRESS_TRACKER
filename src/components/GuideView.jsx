@@ -165,6 +165,14 @@ export default function GuideView({
                 <Upload size={11} /> Impor CSV
                 <input type="file" accept=".csv,text/csv" disabled={isArchived} className="hidden" onChange={importCSV} />
               </label>
+              <a
+                href="./template_impor_cad_rscuad.csv"
+                download="template_impor_cad_rscuad.csv"
+                className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-[4px] border ${ui.btn}`}
+                title="Unduh file contoh template CSV untuk diisi lalu diimpor"
+              >
+                <Download size={11} /> Template CSV
+              </a>
               <button onClick={exportJSON} className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-[4px] border ${ui.btn}`}>
                 <Download size={11} /> Ekspor JSON
               </button>
