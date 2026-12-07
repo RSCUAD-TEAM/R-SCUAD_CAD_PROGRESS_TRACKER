@@ -1,38 +1,54 @@
 # R-SCUAD CAD Progress Tracker — PLM Workstation
 
-Aplikasi web **Product Lifecycle Management (PLM)** bergaya *Swiss Industrial Engineering* untuk melacak progres desain CAD SolidWorks (`.SLDPRT` & `.SLDASM`), silsilah revisi, kepatuhan penamaan global, serta sinkronisasi data tim **R-SCUAD (Robo Soccer Universitas Ahmad Dahlan)**.
+Aplikasi web **Product Lifecycle Management (PLM)** bergaya *Swiss Industrial Engineering* untuk mengelola progres desain CAD SolidWorks (`.SLDPRT` & `.SLDASM`), melacak alasan perubahan (*Masalah Sebelumnya* & *Solusi/Revisi*), silsilah versi, audit kepatuhan penamaan global, ekspor laporan Excel (`.xlsx`), serta sinkronisasi file CAD & data tim **R-SCUAD (Robo Soccer Universitas Ahmad Dahlan)**.
+
+---
+
+## Ringkasan Arsitektur & Cara Kerja
+
+Aplikasi ini adalah **Single-Page Application (SPA)** tanpa server backend terpisah:
+- **Autentikasi & Hak Akses**: Menggunakan **GitHub Fine-grained Personal Access Token (PAT)** yang diverifikasi langsung ke GitHub REST API (`GET /user` dan `GET /repos/{owner}/{repo}`).
+- **Penyimpanan Lokal**: Perubahan sementara tersimpan otomatis di `localStorage` browser.
+- **Penyimpanan Tim (Cloud)**: Database tracker (`2026/tracker_data.json`) dan file CAD fisik (`.SLDPRT`, `.SLDASM`, `.STEP`, `.DXF`) disimpan di repository GitHub Private yang dikunci melalui konstanta `LOCKED_REPO` di [`src/data/seed2026.js`](src/data/seed2026.js).
 
 ---
 
 ## Fitur Utama
 
-1. **Gerbang Login Repo Private (`PrivateRepoLoginGate`) & Role-Based Access**
-   - Workspace terkunci sebelum pengguna login menggunakan **GitHub Fine-grained Personal Access Token (PAT)**.
-   - Target repository dikunci ke `arvinmahmud24/R-SCUAD_CAD_Progress_Tracker` (branch `main`, file `2026/tracker_data.json`) melalui `LOCKED_REPO` di `src/data/seed2026.js` *(dapat diarahkan ke GitHub Organization tim agar pembagian role `Read` vs `Write` aktif)*.
-   - **Mode Viewer (Read-Only) Otomatis**: Aplikasi membaca `permissions.push` dari GitHub API. Anggota dengan akses **Read** otomatis masuk ke Mode Viewer (menampilkan badge `VIEWER (READ-ONLY)` di samping `@username` dan banner info), sehingga tombol ubah/hapus/push disembunyikan sementara fitur **Lihat**, **Filter**, **Cari**, **Ekspor CSV/JSON**, **Unduh File CAD**, dan **Unduh Repo (.ZIP)** tetap aktif penuh.
-   - Token tidak pernah disimpan di source code — hanya disimpan di `localStorage` browser lokal dan otomatis dihapus saat menekan tombol **Keluar**.
+### 1. Gerbang Login Repo Private & Role-Based Access (`PrivateRepoLoginGate`)
+- Workspace terkunci sebelum pengguna masuk menggunakan **GitHub Fine-grained PAT**.
+- Target repository terkunci ke `arvinmahmud24/R-SCUAD_CAD_Progress_Tracker` (branch `main`, file `2026/tracker_data.json`) — dapat diarahkan ke **GitHub Organization** tim agar pembagian role `Read` vs `Write` berlaku efektif.
+- **Deteksi Role Otomatis**:
+  - **Tim Mekanik (`permissions.push = true`)**: Akses penuh (Tambah, Edit, Hapus, Auto-Fix, Upload CAD, Impor, Push ke GitHub).
+  - **Mode Viewer / Non-Mekanik (`permissions.push = false`)**: Otomatis masuk **Mode Viewer (Read-Only)** dengan badge `VIEWER (READ-ONLY)` di sebelah `@username` dan banner informasi. Tombol pengubah data/push disembunyikan, sementara **Lihat**, **Filter**, **Cari**, **Ekspor Excel/CSV/JSON**, **Unduh CAD/.STEP/.DXF**, dan **Unduh Repo (.ZIP)** tetap aktif penuh.
+- Token PAT tidak pernah ditanam di source code dan langsung dihapus dari `localStorage` saat menekan tombol **Keluar**.
 
-2. **Tab 1 — Tracker Perkembangan**
-   - **1. Struktur Assembly**: Penjelajah hierarki folder `R-SCUAD-BASE-DESIGN/<TAHUN>/` dan panel **Inspector Properti CAD** di sebelah kanan (menampilkan blok **Masalah Sebelumnya** di atas **Solusi / Revisi** pada tiap kartu revisi).
-   - **2. Alur Versi (Tali)**: Visualisasi diagram SVG rantai revisi (`V1 → V2 → V3`) tiap keluarga part/assembly lengkap dengan kotak **Masalah Sebelumnya** & **Solusi**, serta aksi tambah versi lanjutan, edit, dan hapus.
-   - **3. Tabel Tracker**: Filter berdasarkan Assembly (`ROOT`, `BODY`, `HAND`, `HEAD`, `LEG`, `DESIGN_KEEPER`), Tipe File (`.SLDASM`/`.SLDPRT`), Status (`Draft`, `Review`, `Revisi`, `Approved`, `Manufaktur`), Desainer, Varian (`BASE-ROBOT` / `BASE-ROBOT-KEEPER`), kolom **Masalah Sebelumnya**, dan pencarian cepat (termasuk kata kunci masalah/revisi).
+### 2. Tab 1 — Tracker Perkembangan
+- **1. Struktur Assembly**: Penjelajah hierarki folder `R-SCUAD-BASE-DESIGN/<TAHUN>/` di panel kiri dan **Inspector Properti CAD** di panel kanan, lengkap dengan blok **Masalah Sebelumnya** (aksen amber), **Solusi / Revisi**, status validasi penamaan, tombol **Unduh CAD**, **Unduh .STEP**, **Unduh .DXF**, dan **Unduh Repo (.ZIP)**.
+- **2. Alur Versi (Tali)**: Visualisasi diagram kurva SVG rantai revisi (`V1 → V2 → V3` & cabang `KEEPER`) per keluarga part/assembly, menampilkan kotak **Masalah Sebelumnya** di atas **Solusi**, serta aksi tambah versi lanjutan, edit, dan hapus.
+- **3. Tabel Tracker**: Filter multi-kriteria (Assembly, Tipe `.SLDASM`/`.SLDPRT`, Status, Desainer, Varian `BASE-ROBOT`/`BASE-ROBOT-KEEPER`), kolom **Masalah Sebelumnya**, pencarian cepat (termasuk kata kunci masalah/catatan), tombol unduh satuan, dan tombol **Ekspor Excel (.xlsx)**.
 
-3. **Tab 2 — Dashboard**
-   - 4 KPI utama (Total Desain & Revisi, Tingkat Persetujuan, Kepatuhan Penamaan Global, Kesiapan Manufaktur `.STEP/.DXF`).
-   - 3 grafik interaktif (Recharts): *Progress Desain per Assembly* (dengan pemilih palet warna & palet kustom), *Kontribusi per Desainer*, dan *Tren Revisi Bulanan*.
-   - **Audit Kepatuhan Penamaan Global** dengan perbaikan otomatis satuan maupun massal (*Auto-Fix* + *Undo*).
+### 3. Tab 2 — Dashboard
+- **4 KPI Utama**: Total Desain & Revisi, Tingkat Persetujuan (*Approved/Manufaktur*), Kepatuhan Penamaan Global, dan Kesiapan Manufaktur (`.STEP/.DXF`).
+- **3 Grafik Interaktif (Recharts)**: *Progress Desain per Assembly* (dengan pemilih palet warna & palet kustom), *Kontribusi per Desainer*, dan *Tren Revisi Bulanan*.
+- **Audit Kepatuhan Penamaan Global**: Deteksi pelanggaran otomatis (`spasi`, huruf kecil, akhiran `_V1`, dll.) disertai fitur **Perbaiki** satuan, **Perbaiki Semua**, dan **Undo**.
 
-4. **Tab 3 — Panduan & Data Diperlukan**
-   - **Generator Nama File Interaktif** sesuai aturan `SNAKE_CASE` R-SCUAD.
-   - **Dokumentasi Global R-SCUAD & Perawatan SolidWorks**.
-   - **Manajemen Master Data & Backup**: Kelola daftar Desainer & Material, **Ekspor/Impor CSV** (kompatibel dengan Microsoft Excel & Google Sheets), serta **Ekspor/Impor JSON**.
+### 4. Tab 3 — Panduan & Data Diperlukan
+- **Generator Nama File R-SCUAD Interaktif**: Membantu menyusun nama file `UPPER_SNAKE_CASE` sesuai standar tim.
+- **Dokumentasi Global R-SCUAD & Catatan Perawatan SolidWorks**.
+- **Manajemen Master Data & Backup**: Kelola daftar Desainer & Material, **Ekspor Excel (.xlsx)**, **Ekspor/Impor CSV** (kompatibel dengan Microsoft Excel & Google Sheets), serta **Ekspor/Impor JSON**.
 
-5. **Sinkronisasi GitHub, Upload & Unduh File CAD Fisik**
-   - **Auto-Pull** otomatis setelah login berhasil.
-   - **Upload File Fisik Langsung (Maks. 50 MB / file)**: Pada form *Tambah / Edit Desain*, anggota tim dapat melampirkan file `.SLDPRT`/`.SLDASM`, `.STEP`, dan `.DXF` untuk langsung di-commit ke folder target di GitHub (ekstensi nama file otomatis disesuaikan dengan Tipe File).
-   - **Unduh File CAD & Paket `.ZIP`**: Unduh file `.SLDPRT`/`.SLDASM`, `.STEP`, `.DXF` satuan dari **Inspector Properti CAD** maupun **Tabel Tracker**, atau unduh seluruh struktur folder repository sebagai `.ZIP` (dilengkapi deteksi pointer **Git LFS**).
-   - Modal **GitHub Sync**: *1. Scan Struktur Folder*, *2. Pull Data JSON*, *3. Push ke GitHub*, dan *Unduh Repo (.ZIP)*.
-   - Dukungan multi-tahun (`+ Tahun Baru`) dan **Mode Arsip (Read-Only)**.
+### 5. Ekspor Excel (`.xlsx`) Multi-Sheet Profesional (`exceljs`)
+Menghasilkan file `R-SCUAD_CAD_Tracker_<tahun>_<YYYY-MM-DD>.xlsx` yang rapi, siap cetak (*Landscape, fitToWidth*), dengan **3 sheet**:
+1. **Tracker Perkembangan**: Judul & metadata merged, 16 kolom terstruktur, header gelap, border tipis, zebra striping, `wrapText`, warna semantik Status & Kepatuhan, **Freeze Panes**, dan **AutoFilter**.
+2. **Ringkasan Dashboard**: Tabel KPI utama, Progress per Assembly, dan Kontribusi per Desainer.
+3. **Audit Penamaan**: Daftar pelanggaran penamaan global beserta detail error dan rekomendasi perbaikan otomatis.
+
+### 6. Sinkronisasi GitHub, Upload & Unduh File CAD Fisik
+- **Auto-Pull**: Otomatis menarik `2026/tracker_data.json` begitu login PAT berhasil.
+- **Upload File Fisik Langsung (Maks. 50 MB / file)**: Pada form *Tambah / Edit Desain*, lampirkan `.SLDPRT`/`.SLDASM`, `.STEP`, dan `.DXF` untuk langsung di-commit ke folder target di GitHub (ekstensi nama file otomatis disesuaikan dengan Tipe File).
+- **Unduh File CAD & Paket `.ZIP`**: Unduh file satuan atau seluruh struktur repository (`R-SCUAD_CAD_Progress_Tracker_main.zip`), dilengkapi deteksi pointer **Git LFS**.
+- **Manajemen Tahun**: Kloning struktur tahun baru (`+ Tahun Baru`) dan kunci tahun lama dengan **Mode Arsip (Read-Only)**.
 
 ---
 
@@ -41,6 +57,7 @@ Aplikasi web **Product Lifecycle Management (PLM)** bergaya *Swiss Industrial En
 - **React 19** + **Vite 8**
 - **Tailwind CSS v4** (`@tailwindcss/vite`)
 - **Lucide React** (ikon) & **Recharts** (grafik)
+- **ExcelJS** (ekspor `.xlsx` multi-sheet ber-styling, dimuat secara *lazy*)
 - Font: **IBM Plex Sans** & **IBM Plex Mono**
 
 ---
@@ -48,26 +65,27 @@ Aplikasi web **Product Lifecycle Management (PLM)** bergaya *Swiss Industrial En
 ## Struktur Folder
 
 ```text
-├── .github/workflows/deploy.yml   # Workflow GitHub Actions untuk GitHub Pages
-├── public/rscuad-logo.jpg         # Favicon & aset publik
+├── .github/workflows/deploy.yml     # Workflow GitHub Actions untuk GitHub Pages
+├── public/rscuad-logo.jpg           # Favicon & aset publik
 ├── src/
-│   ├── assets/rscuad-logo.jpg     # Avatar logo R-SCUAD
+│   ├── assets/rscuad-logo.jpg       # Avatar logo R-SCUAD
 │   ├── components/
-│   │   ├── DashboardView.jsx      # KPI, grafik Recharts, audit & log
-│   │   ├── GuideView.jsx          # Generator nama file, panduan, CSV/JSON
-│   │   ├── LineageGraph.jsx       # Diagram alur versi (tali SVG)
-│   │   ├── Modals.jsx             # Modal form desain, GitHub Sync, Auto-Fix
+│   │   ├── DashboardView.jsx        # KPI, grafik Recharts, audit & log
+│   │   ├── GuideView.jsx            # Generator nama file, panduan, Excel/CSV/JSON
+│   │   ├── LineageGraph.jsx         # Diagram alur versi (tali SVG)
+│   │   ├── Modals.jsx               # Form desain (+upload CAD), GitHub Sync, Auto-Fix
 │   │   ├── PrivateRepoLoginGate.jsx # Gerbang login PAT repo private
-│   │   ├── StatusBadge.jsx        # Badge status desain
-│   │   ├── TrackerTable.jsx       # Tabel tracker & filter
-│   │   └── TreeExplorer.jsx       # Tree folder & Inspector Properti CAD
-│   ├── data/seed2026.js           # Konstanta, palet warna, tree & seed data
+│   │   ├── StatusBadge.jsx          # Badge status desain
+│   │   ├── TrackerTable.jsx         # Tabel tracker & filter
+│   │   └── TreeExplorer.jsx         # Tree folder & Inspector Properti CAD
+│   ├── data/seed2026.js             # LOCKED_REPO, palet warna, tree & seed data
 │   ├── utils/
-│   │   ├── csvHelper.js           # Ekspor & impor CSV (Excel / Google Sheets)
-│   │   └── namingValidator.js     # Validasi penamaan & Auto-Fix
-│   ├── App.jsx                    # Komponen utama & state aplikasi
-│   ├── index.css                  # Konfigurasi Tailwind v4 & tema font
-│   └── main.jsx                   # Entry point React
+│   │   ├── csvHelper.js             # Ekspor & impor CSV (Excel / Google Sheets)
+│   │   ├── excelExport.js           # Ekspor Excel (.xlsx) 3 sheet dengan ExcelJS
+│   │   └── namingValidator.js       # Validasi penamaan, Auto-Fix & konversi Base64
+│   ├── App.jsx                      # Komponen utama, state, dan integrasi GitHub API
+│   ├── index.css                    # Konfigurasi Tailwind v4 & tema font
+│   └── main.jsx                     # Entry point React
 ├── index.html
 ├── package.json
 └── vite.config.js
@@ -91,21 +109,25 @@ Perintah lainnya:
 
 ---
 
-## Cara Membuat PAT & Menggunakan Aplikasi
+## Panduan Penggunaan Tim
 
-1. Di GitHub, buka **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**.
-2. Pada **Repository access**, pilih **Only select repositories** → `arvinmahmud24/R-SCUAD_CAD_Progress_Tracker`.
+### 1. Membuat Fine-grained PAT di GitHub
+1. Buka **GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**.
+2. Pada **Repository access**, pilih **Only select repositories** → `arvinmahmud24/R-SCUAD_CAD_Progress_Tracker` *(atau repo organisasi tim)*.
 3. Pada **Permissions → Repository permissions**:
-   - **Tim Mekanik (Write)**: aktifkan **Contents: Read and write** (dan **Metadata: Read-only**).
-   - **Non-Mekanik / Viewer (Read-Only)**: cukup **Contents: Read-only** (dan **Metadata: Read-only**) — aplikasi otomatis masuk ke **Mode Viewer (Read-Only)**.
-4. Salin token (`github_pat_...`), buka aplikasi, tempelkan pada kolom PAT, lalu klik **Masuk & Sinkronkan**.
-5. Untuk menyimpan perubahan data ke repository tim (khusus akses Write), klik **GitHub Sync → 3. Push ke GitHub**.
+   - **Tim Mekanik (Write)**: **Contents: Read and write** + **Metadata: Read-only**.
+   - **Non-Mekanik / Viewer (Read-Only)**: **Contents: Read-only** + **Metadata: Read-only**.
+4. Salin token (`github_pat_...`), buka aplikasi, tempelkan ke kolom PAT, lalu klik **Masuk & Sinkronkan**.
+
+### 2. Alur Kerja Desain & Sinkronisasi
+- **Menambah/Revisi Part Satuan via Web**: Klik **`+ Desain Baru`**, isi **Masalah Sebelumnya** & **Catatan Revisi / Solusi**, lampirkan file `.SLDPRT`/`.STEP`/`.DXF` (opsional, maks. 50 MB), klik **Simpan Desain**, lalu klik **GitHub Sync → 3. Push ke GitHub** agar JSON tim terbarui.
+- **Assembly Besar (`.SLDASM`) / File > 50 MB**: Push file SolidWorks melalui **GitHub Desktop** atau `git push` ke folder yang sesuai di repo, lalu catat metadatanya di website.
 
 ---
 
 ## Deploy Online (Gratis)
 
-- **Vercel / Cloudflare Pages (Repo Tetap Private)**:
-  Ubah `base` di `vite.config.js` menjadi `'/'`, hubungkan repo ke Vercel/Cloudflare Pages dengan build command `npm run build` dan output directory `dist`.
+- **Vercel / Cloudflare Pages (Disarankan — Repo Tetap Private)**:
+  Ubah `base` di `vite.config.js` menjadi `'/'`, lalu hubungkan repository ke Vercel atau Cloudflare Pages dengan build command `npm run build` dan output directory `dist`.
 - **GitHub Pages (2 Repo: UI Public + Data Private)**:
-  Push kode UI ini ke repo **Public** bernama `rscuad-cad-tracker` (dengan `base: '/rscuad-cad-tracker/'`), lalu aktifkan **Settings → Pages → Source → GitHub Actions**. Data `2026/tracker_data.json` tetap aman di repo **Private** `R-SCUAD_CAD_Progress_Tracker`.
+  Push kode UI ke repo **Public** bernama `rscuad-cad-tracker` (dengan `base: '/rscuad-cad-tracker/'`), lalu aktifkan **Settings → Pages → Build and deployment → Source → GitHub Actions**. Data CAD dan `2026/tracker_data.json` tetap aman di repository **Private**.
