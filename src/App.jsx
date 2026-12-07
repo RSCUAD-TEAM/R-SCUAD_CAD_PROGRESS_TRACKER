@@ -782,39 +782,26 @@ export default function App() {
     }
   };
 
-  const downloadRepoZipFromGithub = async () => {
+  const downloadRepoZipFromGithub = () => {
     const token = (ghConfig.token || '').trim();
     if (!token) {
       pushToast('Login dengan GitHub PAT terlebih dahulu untuk mengunduh file dari repo private.', 'error');
       return;
     }
 
-    const zipName = `${LOCKED_REPO.repo}_${LOCKED_REPO.branch}.zip`;
+    const zipUrl = `https://github.com/${LOCKED_REPO.owner}/${LOCKED_REPO.repo}/archive/refs/heads/${encodeURIComponent(LOCKED_REPO.branch)}.zip`;
     setDownloadingKey('zip');
-    addGhLog(`GET /repos/${LOCKED_REPO.owner}/${LOCKED_REPO.repo}/zipball/${LOCKED_REPO.branch}`);
+    addGhLog(`Direct ZIP download: ${zipUrl}`);
 
     try {
-      const res = await fetch(
-        `https://api.github.com/repos/${LOCKED_REPO.owner}/${LOCKED_REPO.repo}/zipball/${encodeURIComponent(LOCKED_REPO.branch)}`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`
-          }
-        }
-      );
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url;
-      a.download = zipName;
+      a.href = zipUrl;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      addGhLog(`Unduh ZIP sukses: ${zipName}`, 'ok');
-      pushToast(`Repository "${zipName}" berhasil diunduh.`, 'success');
+      pushToast('Mengunduh ZIP repository dari GitHub (pastikan browser sudah login GitHub).', 'success');
     } catch (err) {
       addGhLog(`Gagal unduh ZIP: ${err.message}`, 'err');
       pushToast(`Gagal mengunduh ZIP repository: ${err.message}`, 'error');
