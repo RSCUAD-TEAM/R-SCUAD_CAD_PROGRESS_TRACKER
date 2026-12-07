@@ -129,3 +129,99 @@ export function arrayBufferToBase64(buffer) {
   return btoa(bin);
 }
 
+export function buildTreeFromGithubEntries(entries, year) {
+  const Y = String(year || '2026');
+  const prefix = `${Y}/`;
+  const inferAssembly = (p) => {
+    const segs = p.split('/');
+    if (segs[1] === 'COMPONENT' && segs[2]) return segs[2].toUpperCase();
+    if (segs[1] === 'DESIGN_KEEPER') return 'DESIGN_KEEPER';
+    return 'ROOT';
+  };
+  const inferVariant = (p) => {
+    const upper = p.toUpperCase();
+    if (upper.includes('/KEEPER') || upper.includes('_KEEPER')) return 'BASE-ROBOT-KEEPER';
+    if (upper.includes('/DEFAULT') || upper.endsWith('/ROBOT_ASSEMBLY.SLDASM')) return 'BASE-ROBOT';
+    return 'ALL';
+  };
+
+  const root = {
+    id: Y,
+    name: `${Y}/`,
+    type: 'ROOT_FOLDER',
+    assembly: 'ROOT',
+    variant: 'ALL',
+    children: [],
+    subtitle: ''
+  };
+  const map = { [Y]: root };
+
+  const ensureFolder = (folderPath) => {
+    if (map[folderPath]) return map[folderPath];
+    const parts = folderPath.split('/');
+    const parentPath = parts.slice(0, -1).join('/');
+    const parent = ensureFolder(parentPath);
+    const segName = parts[parts.length - 1];
+    const node = {
+      id: folderPath,
+      name: `${segName}/`,
+      type: 'FOLDER',
+      assembly: inferAssembly(folderPath),
+      variant: inferVariant(folderPath),
+      children: [],
+      subtitle: ''
+    };
+    map[folderPath] = node;
+    parent.children.push(node);
+    return node;
+  };
+
+  const relevant = (entries || []).filter(item => {
+    if (!item?.path || !item.path.startsWith(prefix)) return false;
+    const baseName = item.path.split('/').pop() || '';
+    if (baseName.startsWith('~$') || baseName.startsWith('.')) return false;
+    if (item.type === 'tree') return true;
+    return item.type === 'blob' && /\.SLDASM$/i.test(baseName);
+  });
+
+  if (relevant.length === 0) return null;
+
+  relevant.forEach(item => {
+    if (item.type === 'tree') {
+      ensureFolder(item.path);
+    } else {
+      const parts = item.path.split('/');
+      const parentPath = parts.slice(0, -1).join('/');
+      const parent = ensureFolder(parentPath);
+      const fileName = parts[parts.length - 1];
+      if (!map[item.path]) {
+        const variant = inferVariant(item.path);
+        const node = {
+          id: item.path,
+          name: fileName,
+          type: 'ASSEMBLY',
+          assembly: inferAssembly(item.path),
+          variant,
+          children: [],
+          subtitle: variant !== 'ALL' ? variant : ''
+        };
+        map[item.path] = node;
+        parent.children.push(node);
+      }
+    }
+  });
+
+  const sortChildren = (node) => {
+    if (!node.children?.length) return;
+    node.children.sort((a, b) => {
+      if (a.type === 'ASSEMBLY' && b.type !== 'ASSEMBLY') return -1;
+      if (a.type !== 'ASSEMBLY' && b.type === 'ASSEMBLY') return 1;
+      return a.name.localeCompare(b.name);
+    });
+    node.children.forEach(sortChildren);
+  };
+  sortChildren(root);
+
+  return root;
+}
+

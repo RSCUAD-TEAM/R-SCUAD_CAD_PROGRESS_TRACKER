@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspens
 import {
   Plus, Search, Sun, Moon, Folder,
   Lock, Unlock, Undo2, GitBranch, Table as TableIcon, BarChart3,
-  BookOpen, Layers, LogOut, FileSpreadsheet, Loader2
+  BookOpen, Layers, LogOut, FileSpreadsheet, Loader2, RefreshCw
 } from 'lucide-react';
 import {
   THEME_KEY, STORAGE_KEY, GH_KEY, PALETTE_KEY, LOCKED_REPO,
@@ -10,7 +10,7 @@ import {
 } from './data/seed2026';
 import {
   validateNaming, computeAutoFix, addFolderNodeImmutable,
-  toB64, fromB64, arrayBufferToBase64
+  toB64, fromB64, arrayBufferToBase64, buildTreeFromGithubEntries
 } from './utils/namingValidator';
 import { designsToCsv, parseCsvToDesigns } from './utils/csvHelper';
 import { exportTrackerToExcel } from './utils/excelExport';
@@ -75,6 +75,7 @@ export default function App() {
     return { ...LOCKED_REPO, token: '' };
   });
   const [ghSyncStatus, setGhSyncStatus] = useState('idle');
+  const [syncingTree, setSyncingTree] = useState(false);
   const [downloadingKey, setDownloadingKey] = useState(null);
   const [exportingExcel, setExportingExcel] = useState(false);
   const autoPulledRef = useRef(false);
@@ -542,23 +543,54 @@ export default function App() {
     return { owner: (cfg.owner || '').trim(), repo: rawRepo };
   };
 
-  const ghScanRepo = async () => {
-    const { owner, repo } = resolveGhTarget(ghConfig);
-    if (!owner || !repo) { addGhLog('Error: Owner dan Repository wajib diisi.', 'err'); return; }
-    addGhLog(`GET /repos/${owner}/${repo}/git/trees/${ghConfig.branch}?recursive=1`);
+  const ghScanRepo = async (opts) => {
+    const { silent = false, cfgOverride = null } =
+      (opts && typeof opts === 'object' && !('nativeEvent' in opts)) ? opts : {};
+    const activeCfg = cfgOverride || ghConfig;
+    const { owner, repo } = resolveGhTarget(activeCfg);
+    if (!owner || !repo) {
+      if (!silent) addGhLog('Error: Owner dan Repository wajib diisi.', 'err');
+      return;
+    }
+    const headers = { Accept: 'application/vnd.github+json' };
+    if (activeCfg.token) headers.Authorization = `Bearer ${activeCfg.token}`;
+    setSyncingTree(true);
+    addGhLog(`GET /repos/${owner}/${repo}/git/trees/${activeCfg.branch}?recursive=1`);
     try {
       const res = await fetch(
-        `https://api.github.com/repos/${owner}/${repo}/git/trees/${encodeURIComponent(ghConfig.branch || 'main')}?recursive=1`,
-        { headers: ghHeaders() }
+        `https://api.github.com/repos/${owner}/${repo}/git/trees/${encodeURIComponent(activeCfg.branch || 'main')}?recursive=1`,
+        { headers }
       );
       if (!res.ok) throw new Error(`HTTP ${res.status} — Cek nama repo, branch, atau PAT.`);
       const data = await res.json();
       const cadFiles = (data.tree || []).filter(t => t.path.startsWith(`${activeYear}/`) && /\.(SLDPRT|SLDASM)$/i.test(t.path));
+      const builtTree = buildTreeFromGithubEntries(data.tree || [], activeYear);
+      if (builtTree) {
+        setAppData(prev => ({
+          ...prev,
+          treesByYear: { ...prev.treesByYear, [activeYear]: builtTree }
+        }));
+        const allIds = new Set();
+        const walkIds = (n) => { allIds.add(n.id); if (n.children) n.children.forEach(walkIds); };
+        walkIds(builtTree);
+        setSelectedNodeId(prevId => (allIds.has(prevId) ? prevId : (builtTree.children?.[0]?.id || activeYear)));
+        setExpanded(prev => ({
+          ...prev,
+          [activeYear]: true,
+          ...(allIds.has(`${activeYear}/COMPONENT`) ? { [`${activeYear}/COMPONENT`]: true } : {})
+        }));
+      }
       addGhLog(`Scan selesai: ditemukan ${cadFiles.length} file .SLDPRT/.SLDASM di folder ${activeYear}/`, 'ok');
       cadFiles.slice(0, 8).forEach(f => addGhLog(`  • ${f.path}`, 'info'));
       setTreeSource(`GitHub: ${owner}/${repo}`);
+      if (!silent) {
+        pushToast(`Struktur folder ${activeYear}/ disinkronkan (${cadFiles.length} file CAD).`, 'success');
+      }
     } catch (err) {
-      addGhLog(`Gagal Scan: ${err.message}`, 'err');
+      addGhLog(`Gagal Scan: ${err.message}`, silent ? 'muted' : 'err');
+      if (!silent) pushToast(`Gagal sinkronisasi folder: ${err.message}`, 'error');
+    } finally {
+      setSyncingTree(false);
     }
   };
 
@@ -628,7 +660,7 @@ export default function App() {
         });
         setIsAuthenticated(true);
         setCheckingSavedToken(false);
-        ghPullData({ silent: true });
+        ghPullData({ silent: true }).finally(() => ghScanRepo({ silent: true }));
       })
       .catch(() => {
         setGhConfig(prev => ({ ...prev, token: '' }));
@@ -975,7 +1007,9 @@ export default function App() {
           setGhConfig(verifiedCfg);
           setAuthSession(session || null);
           setIsAuthenticated(true);
-          ghPullData({ silent: true, cfgOverride: verifiedCfg });
+          ghPullData({ silent: true, cfgOverride: verifiedCfg }).finally(() =>
+            ghScanRepo({ silent: true, cfgOverride: verifiedCfg })
+          );
         }}
       />
     );
@@ -1223,10 +1257,19 @@ export default function App() {
                       <Folder size={14} />
                       <span>Hierarki <span className="font-mono">R-SCUAD-BASE-DESIGN/{activeYear}</span></span>
                     </div>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <span className={`px-1.5 py-0.5 rounded-[2px] border font-mono text-[10px] font-semibold ${ui.subtle} ${ui.border} ${ui.textSec}`}>
                         {treeSource}
                       </span>
+                      <button
+                        onClick={() => ghScanRepo()}
+                        disabled={syncingTree}
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-[4px] border disabled:opacity-55 ${ui.btn}`}
+                        title="Sinkronkan ulang struktur folder dari GitHub"
+                      >
+                        <RefreshCw size={11} className={syncingTree ? 'animate-spin' : ''} />
+                        <span>{syncingTree ? 'Menyinkronkan...' : 'Sync Folder'}</span>
+                      </button>
                       <button
                         onClick={() => {
                           const all = {};
