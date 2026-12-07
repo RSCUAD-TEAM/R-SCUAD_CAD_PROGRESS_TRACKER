@@ -130,10 +130,3 @@ Perintah lainnya:
 - **Assembly Besar (`.SLDASM`) / File > 50 MB**: Push file SolidWorks melalui **GitHub Desktop** atau `git push` ke folder yang sesuai di repo, lalu catat metadatanya di website.
 
 ---
-
-## Deploy Online (Gratis)
-
-- **GitHub Pages (2 Repo: UI Public + Data Private — Aktif Saat Ini)**:
-  Kode UI di-host di repo **Public** **`RSCUAD-TEAM/R-SCUAD_CAD_PROGRESS_TRACKER`** (dengan `base: '/R-SCUAD_CAD_PROGRESS_TRACKER/'` di `vite.config.js`) melalui `.github/workflows/deploy.yml` (**Settings → Pages → Source → GitHub Actions**), sehingga live di **`https://rscuad-team.github.io/R-SCUAD_CAD_PROGRESS_TRACKER/`**. Seluruh file CAD asli dan `2026/tracker_data.json` tetap tersimpan aman di repo **Private** **`RSCUAD-TEAM/R-SCUAD-BASE-DESIGN`**.
-- **Vercel / Cloudflare Pages (Alternatif Gratis Tanpa GitHub Pages)**:
-  Ubah `base` di `vite.config.js` menjadi `'/'`, lalu hubungkan repository ke Vercel atau Cloudflare Pages dengan build command `npm run build` dan output directory `dist`.
