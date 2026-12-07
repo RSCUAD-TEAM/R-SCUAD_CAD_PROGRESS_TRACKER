@@ -17,7 +17,7 @@ Aplikasi ini adalah **Single-Page Application (SPA)** tanpa server backend terpi
 
 ### 1. Gerbang Login Repo Private & Role-Based Access (`PrivateRepoLoginGate`)
 - Workspace terkunci sebelum pengguna masuk menggunakan **GitHub Fine-grained PAT**.
-- Target repository terkunci ke `arvinmahmud24/R-SCUAD_CAD_Progress_Tracker` (branch `main`, file `2026/tracker_data.json`) — dapat diarahkan ke **GitHub Organization** tim agar pembagian role `Read` vs `Write` berlaku efektif.
+- Target repository terkunci ke **`RSCUAD-TEAM/R-SCUAD-BASE-DESIGN`** (branch `main`, file `2026/tracker_data.json`) melalui `LOCKED_REPO` di [`src/data/seed2026.js`](src/data/seed2026.js) agar pembagian role `Read` vs `Write` di GitHub Organization berlaku efektif.
 - **Deteksi Role Otomatis**:
   - **Tim Mekanik (`permissions.push = true`)**: Akses penuh (Tambah, Edit, Hapus, Auto-Fix, Upload CAD, Impor, Push ke GitHub).
   - **Mode Viewer / Non-Mekanik (`permissions.push = false`)**: Otomatis masuk **Mode Viewer (Read-Only)** dengan badge `VIEWER (READ-ONLY)` di sebelah `@username` dan banner informasi. Tombol pengubah data/push disembunyikan, sementara **Lihat**, **Filter**, **Cari**, **Ekspor Excel/CSV/JSON**, **Unduh CAD/.STEP/.DXF**, dan **Unduh Repo (.ZIP)** tetap aktif penuh.
@@ -100,7 +100,7 @@ npm install
 npm run dev
 ```
 
-Buka di browser: **`http://localhost:5173/rscuad-cad-tracker/`** *(sesuai `base` di `vite.config.js`)*.
+Buka di browser: **`http://localhost:5173/R-SCUAD_CAD_PROGRESS_TRACKER/`** *(sesuai `base` di `vite.config.js`)*.
 
 Perintah lainnya:
 - `npm run lint` — memeriksa kode menggunakan `oxlint`
@@ -113,13 +113,17 @@ Perintah lainnya:
 
 ### 1. Membuat Fine-grained PAT di GitHub
 1. Buka **GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**.
-2. Pada **Repository access**, pilih **Only select repositories** → `arvinmahmud24/R-SCUAD_CAD_Progress_Tracker` *(atau repo organisasi tim)*.
+2. Pada **Resource owner**, pilih **`RSCUAD-TEAM`**, lalu pada **Repository access**, pilih **Only select repositories** → **`R-SCUAD-BASE-DESIGN`**.
 3. Pada **Permissions → Repository permissions**:
    - **Tim Mekanik (Write)**: **Contents: Read and write** + **Metadata: Read-only**.
    - **Non-Mekanik / Viewer (Read-Only)**: **Contents: Read-only** + **Metadata: Read-only**.
 4. Salin token (`github_pat_...`), buka aplikasi, tempelkan ke kolom PAT, lalu klik **Masuk & Sinkronkan**.
 
-### 2. Alur Kerja Desain & Sinkronisasi
+### 2. Pengaturan Hak Akses Organization (`RSCUAD-TEAM`)
+- **Base role**: Set ke **`Read`** pada repository `RSCUAD-TEAM/R-SCUAD-BASE-DESIGN` agar seluruh anggota organisasi otomatis bisa masuk ke **Mode Viewer (Read-Only)**.
+- **Direct access / Team**: Tambahkan anggota Tim Mekanik dengan role **`Write`** agar bisa menambah/mengubah desain, upload CAD, dan Push ke GitHub.
+
+### 3. Alur Kerja Desain & Sinkronisasi
 - **Menambah/Revisi Part Satuan via Web**: Klik **`+ Desain Baru`**, isi **Masalah Sebelumnya** & **Catatan Revisi / Solusi**, lampirkan file `.SLDPRT`/`.STEP`/`.DXF` (opsional, maks. 50 MB), klik **Simpan Desain**, lalu klik **GitHub Sync → 3. Push ke GitHub** agar JSON tim terbarui.
 - **Assembly Besar (`.SLDASM`) / File > 50 MB**: Push file SolidWorks melalui **GitHub Desktop** atau `git push` ke folder yang sesuai di repo, lalu catat metadatanya di website.
 
