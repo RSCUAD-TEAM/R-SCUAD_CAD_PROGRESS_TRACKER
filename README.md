@@ -2,6 +2,8 @@
 
 Aplikasi web **Product Lifecycle Management (PLM)** bergaya *Swiss Industrial Engineering* untuk mengelola progres desain CAD SolidWorks (`.SLDPRT` & `.SLDASM`), melacak alasan perubahan (*Masalah Sebelumnya* & *Solusi/Revisi*), silsilah versi, audit kepatuhan penamaan global, ekspor laporan Excel (`.xlsx`), serta sinkronisasi file CAD & data tim **R-SCUAD (Robo Soccer Universitas Ahmad Dahlan)**.
 
+**URL Live (GitHub Pages)**: **https://rscuad-team.github.io/R-SCUAD_CAD_PROGRESS_TRACKER/**
+
 ---
 
 ## Ringkasan Arsitektur & Cara Kerja
@@ -24,7 +26,7 @@ Aplikasi ini adalah **Single-Page Application (SPA)** tanpa server backend terpi
 - Token PAT tidak pernah ditanam di source code dan langsung dihapus dari `localStorage` saat menekan tombol **Keluar**.
 
 ### 2. Tab 1 — Tracker Perkembangan
-- **1. Struktur Assembly**: Penjelajah hierarki folder `R-SCUAD-BASE-DESIGN/<TAHUN>/` di panel kiri dan **Inspector Properti CAD** di panel kanan, lengkap dengan blok **Masalah Sebelumnya** (aksen amber), **Solusi / Revisi**, status validasi penamaan, tombol **Unduh CAD**, **Unduh .STEP**, **Unduh .DXF**, dan **Unduh Repo (.ZIP)**.
+- **1. Struktur Assembly**: Penjelajah hierarki folder `R-SCUAD-BASE-DESIGN/<TAHUN>/` di panel kiri (disinkronkan otomatis langsung dari struktur folder asli di GitHub via `buildTreeFromGithubEntries` + tombol **Sync Folder**) dan **Inspector Properti CAD** di panel kanan, lengkap dengan blok **Masalah Sebelumnya** (aksen amber), **Solusi / Revisi**, status validasi penamaan, tombol **Unduh CAD**, **Unduh .STEP**, **Unduh .DXF**, dan **Unduh Repo (.ZIP)**.
 - **2. Alur Versi (Tali)**: Visualisasi diagram kurva SVG rantai revisi (`V1 → V2 → V3` & cabang `KEEPER`) per keluarga part/assembly, menampilkan kotak **Masalah Sebelumnya** di atas **Solusi**, serta aksi tambah versi lanjutan, edit, dan hapus.
 - **3. Tabel Tracker**: Filter multi-kriteria (Assembly, Tipe `.SLDASM`/`.SLDPRT`, Status, Desainer, Varian `BASE-ROBOT`/`BASE-ROBOT-KEEPER`), kolom **Masalah Sebelumnya**, pencarian cepat (termasuk kata kunci masalah/catatan), tombol unduh satuan, dan tombol **Ekspor Excel (.xlsx)**.
 
@@ -45,9 +47,9 @@ Menghasilkan file `R-SCUAD_CAD_Tracker_<tahun>_<YYYY-MM-DD>.xlsx` yang rapi, sia
 3. **Audit Penamaan**: Daftar pelanggaran penamaan global beserta detail error dan rekomendasi perbaikan otomatis.
 
 ### 6. Sinkronisasi GitHub, Upload & Unduh File CAD Fisik
-- **Auto-Pull**: Otomatis menarik `2026/tracker_data.json` begitu login PAT berhasil.
+- **Auto-Pull & Sync Tree Otomatis**: Setelah login PAT berhasil, aplikasi otomatis menarik `2026/tracker_data.json` dan menyinkronkan pohon folder & file `.SLDASM` langsung dari Git Trees API `RSCUAD-TEAM/R-SCUAD-BASE-DESIGN` (`buildTreeFromGithubEntries` di `src/utils/namingValidator.js`), serta menyediakan tombol **Sync Folder** di panel Hierarki.
 - **Upload File Fisik Langsung (Maks. 50 MB / file)**: Pada form *Tambah / Edit Desain*, lampirkan `.SLDPRT`/`.SLDASM`, `.STEP`, dan `.DXF` untuk langsung di-commit ke folder target di GitHub (ekstensi nama file otomatis disesuaikan dengan Tipe File).
-- **Unduh File CAD & Paket `.ZIP`**: Unduh file satuan atau seluruh struktur repository (`R-SCUAD_CAD_Progress_Tracker_main.zip`), dilengkapi deteksi pointer **Git LFS**.
+- **Unduh File CAD & Paket `.ZIP`**: Unduh file satuan atau seluruh struktur repository (`R-SCUAD-BASE-DESIGN_main.zip`), dilengkapi deteksi pointer **Git LFS**.
 - **Manajemen Tahun**: Kloning struktur tahun baru (`+ Tahun Baru`) dan kunci tahun lama dengan **Mode Arsip (Read-Only)**.
 
 ---
@@ -131,7 +133,7 @@ Perintah lainnya:
 
 ## Deploy Online (Gratis)
 
-- **Vercel / Cloudflare Pages (Disarankan — Repo Tetap Private)**:
+- **GitHub Pages (2 Repo: UI Public + Data Private — Aktif Saat Ini)**:
+  Kode UI di-host di repo **Public** **`RSCUAD-TEAM/R-SCUAD_CAD_PROGRESS_TRACKER`** (dengan `base: '/R-SCUAD_CAD_PROGRESS_TRACKER/'` di `vite.config.js`) melalui `.github/workflows/deploy.yml` (**Settings → Pages → Source → GitHub Actions**), sehingga live di **`https://rscuad-team.github.io/R-SCUAD_CAD_PROGRESS_TRACKER/`**. Seluruh file CAD asli dan `2026/tracker_data.json` tetap tersimpan aman di repo **Private** **`RSCUAD-TEAM/R-SCUAD-BASE-DESIGN`**.
+- **Vercel / Cloudflare Pages (Alternatif Gratis Tanpa GitHub Pages)**:
   Ubah `base` di `vite.config.js` menjadi `'/'`, lalu hubungkan repository ke Vercel atau Cloudflare Pages dengan build command `npm run build` dan output directory `dist`.
-- **GitHub Pages (2 Repo: UI Public + Data Private)**:
-  Push kode UI ke repo **Public** bernama `rscuad-cad-tracker` (dengan `base: '/rscuad-cad-tracker/'`), lalu aktifkan **Settings → Pages → Build and deployment → Source → GitHub Actions**. Data CAD dan `2026/tracker_data.json` tetap aman di repository **Private**.
