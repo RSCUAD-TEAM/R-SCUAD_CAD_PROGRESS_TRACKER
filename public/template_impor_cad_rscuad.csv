@@ -1,3 +1,3 @@
-﻿Tahun,Nama File,Tipe,Assembly,Folder Path,Versi,Varian,Keluarga,Status,Desainer,Material,Tanggal,Komersial,STEP,DXF,Masalah Sebelumnya,Catatan
+Tahun,Nama File,Tipe,Assembly,Folder Path,Versi,Varian,Keluarga,Status,Desainer,Material,Tanggal,Komersial,STEP,DXF,Masalah Sebelumnya,Catatan
 2026,BASE_LOWER_BODY.SLDPRT,SLDPRT,BODY,2026/COMPONENT/BODY/PART/BASE_BODY/DEFAULT,V1,BASE-ROBOT,BASE_LOWER_BODY,Approved,Arvin Mahmud,Aluminium 6061-T6,2026-01-22,TIDAK,YA,YA,"Pelat bawah V0 terlalu tipis dan melengkung saat mendarat","Penebalan menjadi 3mm dengan pocket pengurang bobot"
 2026,BODY_ASSEMBLY.SLDASM,SLDASM,BODY,2026/COMPONENT/BODY,V1,BASE-ROBOT,BODY_ASSEMBLY,Review,Dimas Saputra,Aluminium 6061-T6,2026-02-10,TIDAK,YA,TIDAK,"Susunan dudukan baterai 4S sebelumnya menyentuh damper depan","Integrasi BASE_BODY, baterai 4S, dan damper dengan clearance 5mm"
