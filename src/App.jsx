@@ -939,7 +939,7 @@ export default function App() {
     const mfg = yearDesigns.filter(d => d.hasStep || d.hasDxf).length;
     const compliance = total ? Math.round(((total - violations.length) / total) * 100) : 100;
 
-    const asms = ['BODY', 'HAND', 'HEAD', 'LEG', 'DESIGN_KEEPER', 'ROOT'];
+    const asms = ['BODY', 'HAND', 'HEAD', 'LEG', 'URDF', 'ARCHIVE', 'ROOT'];
     const asmData = asms.map(a => ({
       name: a,
       final: yearDesigns.filter(d => d.assembly === a && (d.status === 'Approved' || d.status === 'Manufaktur')).length,
@@ -1336,7 +1336,7 @@ export default function App() {
                   <div className="flex-1 grid grid-cols-2 md:grid-cols-4 gap-2 min-w-[260px]">
                     <select value={fltAssembly} onChange={(e) => setFltAssembly(e.target.value)} className={`px-2 py-1.5 text-[12px] rounded-[4px] border outline-none ${ui.input}`}>
                       <option value="ALL">Assembly: Semua</option>
-                      {['ROOT', 'BODY', 'HAND', 'HEAD', 'LEG', 'DESIGN_KEEPER'].map(a => <option key={a} value={a}>{a}</option>)}
+                      {['ROOT', 'BODY', 'HAND', 'HEAD', 'LEG', 'URDF', 'ARCHIVE'].map(a => <option key={a} value={a}>{a}</option>)}
                     </select>
                     <select value={fltType} onChange={(e) => setFltType(e.target.value)} className={`px-2 py-1.5 text-[12px] rounded-[4px] border outline-none ${ui.input}`}>
                       <option value="ALL">Tipe: Semua</option>

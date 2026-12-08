@@ -135,6 +135,8 @@ export function buildTreeFromGithubEntries(entries, year) {
   const inferAssembly = (p) => {
     const segs = p.split('/');
     if (segs[1] === 'COMPONENT' && segs[2]) return segs[2].toUpperCase();
+    if (segs[1] === 'URDF') return 'URDF';
+    if (segs[1] === 'ARCHIVE') return 'ARCHIVE';
     if (segs[1] === 'DESIGN_KEEPER') return 'DESIGN_KEEPER';
     return 'ROOT';
   };

@@ -36,15 +36,23 @@ export const ASM_PALETTES = {
 };
 
 export const ASCII_STRUCTURE_2026 = `R-SCUAD-BASE-DESIGN/
-└── 2026/
-    ├── ROBOT_ASSEMBLY.SLDASM (BASE-ROBOT)
-    ├── ROBOT_KEEPER_ASSEMBLY.SLDASM (BASE-ROBOT-KEEPER)
-    ├── COMPONENT/
-    │   ├── BODY/ (BODY_ASSEMBLY.SLDASM, PART/...)
-    │   ├── HAND/ (L_HAND_ASSEMBLY.SLDASM, R_HAND_ASSEMBLY.SLDASM, DEFAULT, KEEPER, PART/...)
-    │   ├── HEAD/ (HEAD_ASSEMBLY.SLDASM, PART/...)
-    │   └── LEG/  (L_LEG_ASSEMBLY.SLDASM, R_LEG_ASSEMBLY.SLDASM, PART/...)
-    └── DESIGN_KEEPER/ (COVER_JETSON_BOTIS, COVER_NUC_BOTIS, SERVO/MX-28, MX-64)`;
+├── README.md                          ← Dokumentasi & aturan global tim
+├── .gitignore                         ← Pengabaian file lock SolidWorks (~$*) & editor (.vscode/)
+├── 2026/                              ← Desain tahun 2026
+│   ├── README.md                      ← Dokumentasi & pohon file khusus tahun 2026
+│   ├── tracker_data.json              ← Database metadata tracker progres desain CAD
+│   ├── ROBOT_ASSEMBLY.SLDASM          ← Assembly induk manufaktur/produksi
+│   ├── ROBOT_KEEPER_ASSEMBLY.SLDASM   ← Assembly induk varian Keeper
+│   ├── ARCHIVE/                       ← Arsip assembly/part lama (pengganti suffix _OLD)
+│   ├── COMPONENT/
+│   │   ├── BODY/ (BODY_ASSEMBLY.SLDASM, BODY_KEEPER_ASSEMBLY.SLDASM, PART/...)
+│   │   ├── HAND/ (DEFAULT/, KEEPER/, PART/...)
+│   │   ├── HEAD/ (HEAD_ASSEMBLY.SLDASM, PART/...)
+│   │   └── LEG/  (L_LEG_ASSEMBLY.SLDASM, R_LEG_ASSEMBLY.SLDASM, PART/...)
+│   └── URDF/
+│       ├── ROBOT_ASSEMBLY_URDF.SLDASM ← Assembly khusus sumber ekspor ROS / URDF
+│       └── rscuad_model/              ← Package ROS / URDF (config/, launch/, meshes/, textures/, urdf/)
+└── 2027/                              ← Tahun berikutnya: kloning struktur 2026/, dst.`;
 
 // =============================================================================
 // 2. STRUKTUR FOLDER 2026 & SEED DATA
@@ -58,17 +66,25 @@ export function buildTreeForYear(year) {
   return mk(Y, `${Y}/`, 'ROOT_FOLDER', 'ROOT', 'ALL', [
     mk(`${Y}/ROBOT_ASSEMBLY.SLDASM`, 'ROBOT_ASSEMBLY.SLDASM', 'ASSEMBLY', 'ROOT', 'BASE-ROBOT', [], 'BASE-ROBOT'),
     mk(`${Y}/ROBOT_KEEPER_ASSEMBLY.SLDASM`, 'ROBOT_KEEPER_ASSEMBLY.SLDASM', 'ASSEMBLY', 'ROOT', 'BASE-ROBOT-KEEPER', [], 'BASE-ROBOT-KEEPER'),
+    mk(`${Y}/ARCHIVE`, 'ARCHIVE/', 'FOLDER', 'ARCHIVE', 'ALL'),
     mk(`${Y}/COMPONENT`, 'COMPONENT/', 'FOLDER', 'ROOT', 'ALL', [
       // BODY
       mk(`${Y}/COMPONENT/BODY`, 'BODY/', 'FOLDER', 'BODY', 'ALL', [
         mk(`${Y}/COMPONENT/BODY/BODY_ASSEMBLY.SLDASM`, 'BODY_ASSEMBLY.SLDASM', 'ASSEMBLY', 'BODY', 'ALL'),
+        mk(`${Y}/COMPONENT/BODY/BODY_KEEPER_ASSEMBLY.SLDASM`, 'BODY_KEEPER_ASSEMBLY.SLDASM', 'ASSEMBLY', 'BODY', 'BASE-ROBOT-KEEPER'),
         mk(`${Y}/COMPONENT/BODY/PART`, 'PART/', 'FOLDER', 'BODY', 'ALL', [
-          mk(`${Y}/COMPONENT/BODY/PART/BASE_BODY`, 'BASE_BODY/', 'FOLDER', 'BODY', 'ALL'),
+          mk(`${Y}/COMPONENT/BODY/PART/BASE_BODY`, 'BASE_BODY/', 'FOLDER', 'BODY', 'ALL', [
+            mk(`${Y}/COMPONENT/BODY/PART/BASE_BODY/DEFAULT`, 'DEFAULT/', 'FOLDER', 'BODY', 'BASE-ROBOT'),
+            mk(`${Y}/COMPONENT/BODY/PART/BASE_BODY/KEEPER`, 'KEEPER/', 'FOLDER', 'BODY', 'BASE-ROBOT-KEEPER')
+          ]),
           mk(`${Y}/COMPONENT/BODY/PART/BATTERY`, 'BATTERY/', 'FOLDER', 'BODY', 'ALL', [
             mk(`${Y}/COMPONENT/BODY/PART/BATTERY/3S`, '3S/', 'FOLDER', 'BODY', 'ALL'),
             mk(`${Y}/COMPONENT/BODY/PART/BATTERY/4S`, '4S/', 'FOLDER', 'BODY', 'ALL')
           ]),
-          mk(`${Y}/COMPONENT/BODY/PART/COVER_BODY`, 'COVER_BODY/', 'FOLDER', 'BODY', 'ALL'),
+          mk(`${Y}/COMPONENT/BODY/PART/COVER_BODY`, 'COVER_BODY/', 'FOLDER', 'BODY', 'ALL', [
+            mk(`${Y}/COMPONENT/BODY/PART/COVER_BODY/DEFAULT`, 'DEFAULT/', 'FOLDER', 'BODY', 'BASE-ROBOT'),
+            mk(`${Y}/COMPONENT/BODY/PART/COVER_BODY/KEEPER`, 'KEEPER/', 'FOLDER', 'BODY', 'BASE-ROBOT-KEEPER')
+          ]),
           mk(`${Y}/COMPONENT/BODY/PART/DAMPER`, 'DAMPER/', 'FOLDER', 'BODY', 'ALL', [
             mk(`${Y}/COMPONENT/BODY/PART/DAMPER/BACK`, 'BACK/', 'FOLDER', 'BODY', 'ALL', [
               mk(`${Y}/COMPONENT/BODY/PART/DAMPER/BACK/LOWER`, 'LOWER/', 'FOLDER', 'BODY', 'ALL')
@@ -77,7 +93,10 @@ export function buildTreeForYear(year) {
               mk(`${Y}/COMPONENT/BODY/PART/DAMPER/FRONT/UPPER`, 'UPPER/', 'FOLDER', 'BODY', 'ALL')
             ])
           ]),
-          mk(`${Y}/COMPONENT/BODY/PART/HOLDER`, 'HOLDER/', 'FOLDER', 'BODY', 'ALL'),
+          mk(`${Y}/COMPONENT/BODY/PART/HOLDER`, 'HOLDER/', 'FOLDER', 'BODY', 'ALL', [
+            mk(`${Y}/COMPONENT/BODY/PART/HOLDER/DEFAULT`, 'DEFAULT/', 'FOLDER', 'BODY', 'BASE-ROBOT'),
+            mk(`${Y}/COMPONENT/BODY/PART/HOLDER/KEEPER`, 'KEEPER/', 'FOLDER', 'BODY', 'BASE-ROBOT-KEEPER')
+          ]),
           mk(`${Y}/COMPONENT/BODY/PART/HOLDING_BRACKET`, 'HOLDING_BRACKET/', 'FOLDER', 'BODY', 'ALL', [
             mk(`${Y}/COMPONENT/BODY/PART/HOLDING_BRACKET/BACK`, 'BACK/', 'FOLDER', 'BODY', 'ALL'),
             mk(`${Y}/COMPONENT/BODY/PART/HOLDING_BRACKET/FRONT`, 'FRONT/', 'FOLDER', 'BODY', 'ALL')
@@ -94,11 +113,18 @@ export function buildTreeForYear(year) {
             mk(`${Y}/COMPONENT/BODY/PART/MINI_PC/COVER_JETSON_BOTIS`, 'COVER_JETSON_BOTIS/', 'FOLDER', 'BODY', 'BASE-ROBOT-KEEPER', [
               mk(`${Y}/COMPONENT/BODY/PART/MINI_PC/COVER_JETSON_BOTIS/JETSON`, 'JETSON/', 'FOLDER', 'BODY', 'BASE-ROBOT-KEEPER')
             ]),
-            mk(`${Y}/COMPONENT/BODY/PART/MINI_PC/COVER_NUC_BOTIS`, 'COVER_NUC_BOTIS/', 'FOLDER', 'BODY', 'BASE-ROBOT-KEEPER')
+            mk(`${Y}/COMPONENT/BODY/PART/MINI_PC/COVER_NUC_BOTIS`, 'COVER_NUC_BOTIS/', 'FOLDER', 'BODY', 'BASE-ROBOT-KEEPER', [
+              mk(`${Y}/COMPONENT/BODY/PART/MINI_PC/COVER_NUC_BOTIS/INTEL_NUC`, 'INTEL_NUC/', 'FOLDER', 'BODY', 'BASE-ROBOT-KEEPER')
+            ])
           ]),
           mk(`${Y}/COMPONENT/BODY/PART/NECK_LOCK`, 'NECK_LOCK/', 'FOLDER', 'BODY', 'ALL', [
-            mk(`${Y}/COMPONENT/BODY/PART/NECK_LOCK/V1`, 'V1/', 'FOLDER', 'BODY', 'ALL'),
-            mk(`${Y}/COMPONENT/BODY/PART/NECK_LOCK/V2`, 'V2/', 'FOLDER', 'BODY', 'ALL')
+            mk(`${Y}/COMPONENT/BODY/PART/NECK_LOCK/DEFAULT`, 'DEFAULT/', 'FOLDER', 'BODY', 'BASE-ROBOT', [
+              mk(`${Y}/COMPONENT/BODY/PART/NECK_LOCK/DEFAULT/V1`, 'V1/', 'FOLDER', 'BODY', 'BASE-ROBOT'),
+              mk(`${Y}/COMPONENT/BODY/PART/NECK_LOCK/DEFAULT/V2`, 'V2/', 'FOLDER', 'BODY', 'BASE-ROBOT')
+            ]),
+            mk(`${Y}/COMPONENT/BODY/PART/NECK_LOCK/KEEPER`, 'KEEPER/', 'FOLDER', 'BODY', 'BASE-ROBOT-KEEPER', [
+              mk(`${Y}/COMPONENT/BODY/PART/NECK_LOCK/KEEPER/V1`, 'V1/', 'FOLDER', 'BODY', 'BASE-ROBOT-KEEPER')
+            ])
           ]),
           mk(`${Y}/COMPONENT/BODY/PART/SERVO`, 'SERVO/', 'FOLDER', 'BODY', 'ALL', [
             mk(`${Y}/COMPONENT/BODY/PART/SERVO/MX-28`, 'MX-28/', 'FOLDER', 'BODY', 'ALL'),
@@ -108,8 +134,6 @@ export function buildTreeForYear(year) {
       ]),
       // HAND
       mk(`${Y}/COMPONENT/HAND`, 'HAND/', 'FOLDER', 'HAND', 'ALL', [
-        mk(`${Y}/COMPONENT/HAND/L_HAND_ASSEMBLY.SLDASM`, 'L_HAND_ASSEMBLY.SLDASM', 'ASSEMBLY', 'HAND', 'ALL'),
-        mk(`${Y}/COMPONENT/HAND/R_HAND_ASSEMBLY.SLDASM`, 'R_HAND_ASSEMBLY.SLDASM', 'ASSEMBLY', 'HAND', 'ALL'),
         mk(`${Y}/COMPONENT/HAND/DEFAULT`, 'DEFAULT/', 'FOLDER', 'HAND', 'BASE-ROBOT', [
           mk(`${Y}/COMPONENT/HAND/DEFAULT/V1`, 'V1/', 'FOLDER', 'HAND', 'BASE-ROBOT'),
           mk(`${Y}/COMPONENT/HAND/DEFAULT/V2`, 'V2/', 'FOLDER', 'HAND', 'BASE-ROBOT')
@@ -164,28 +188,39 @@ export function buildTreeForYear(year) {
         mk(`${Y}/COMPONENT/LEG/L_LEG_ASSEMBLY.SLDASM`, 'L_LEG_ASSEMBLY.SLDASM', 'ASSEMBLY', 'LEG', 'ALL'),
         mk(`${Y}/COMPONENT/LEG/R_LEG_ASSEMBLY.SLDASM`, 'R_LEG_ASSEMBLY.SLDASM', 'ASSEMBLY', 'LEG', 'ALL'),
         mk(`${Y}/COMPONENT/LEG/PART`, 'PART/', 'FOLDER', 'LEG', 'ALL', [
-          mk(`${Y}/COMPONENT/LEG/PART/ANKLE`, 'ANKLE/', 'FOLDER', 'LEG', 'ALL'),
+          mk(`${Y}/COMPONENT/LEG/PART/ANKLE`, 'ANKLE/', 'FOLDER', 'LEG', 'ALL', [
+            mk(`${Y}/COMPONENT/LEG/PART/ANKLE/V1`, 'V1/', 'FOLDER', 'LEG', 'ALL'),
+            mk(`${Y}/COMPONENT/LEG/PART/ANKLE/V2`, 'V2/', 'FOLDER', 'LEG', 'ALL')
+          ]),
           mk(`${Y}/COMPONENT/LEG/PART/CONNECTOR`, 'CONNECTOR/', 'FOLDER', 'LEG', 'ALL'),
-          mk(`${Y}/COMPONENT/LEG/PART/HIP_YAW`, 'HIP_YAW/', 'FOLDER', 'LEG', 'ALL'),
-          mk(`${Y}/COMPONENT/LEG/PART/LEG`, 'LEG/', 'FOLDER', 'LEG', 'ALL'),
-          mk(`${Y}/COMPONENT/LEG/PART/LEG_BALANCE`, 'LEG_BALANCE/', 'FOLDER', 'LEG', 'ALL', [
-            mk(`${Y}/COMPONENT/LEG/PART/LEG_BALANCE/V1`, 'V1/', 'FOLDER', 'LEG', 'ALL'),
-            mk(`${Y}/COMPONENT/LEG/PART/LEG_BALANCE/V2`, 'V2/', 'FOLDER', 'LEG', 'ALL')
+          mk(`${Y}/COMPONENT/LEG/PART/HIP_YAW`, 'HIP_YAW/', 'FOLDER', 'LEG', 'ALL', [
+            mk(`${Y}/COMPONENT/LEG/PART/HIP_YAW/V1`, 'V1/', 'FOLDER', 'LEG', 'ALL'),
+            mk(`${Y}/COMPONENT/LEG/PART/HIP_YAW/V2`, 'V2/', 'FOLDER', 'LEG', 'ALL')
+          ]),
+          mk(`${Y}/COMPONENT/LEG/PART/LEG`, 'LEG/', 'FOLDER', 'LEG', 'ALL', [
+            mk(`${Y}/COMPONENT/LEG/PART/LEG/BALANCE`, 'BALANCE/', 'FOLDER', 'LEG', 'ALL', [
+              mk(`${Y}/COMPONENT/LEG/PART/LEG/BALANCE/V1`, 'V1/', 'FOLDER', 'LEG', 'ALL'),
+              mk(`${Y}/COMPONENT/LEG/PART/LEG/BALANCE/V2`, 'V2/', 'FOLDER', 'LEG', 'ALL')
+            ]),
+            mk(`${Y}/COMPONENT/LEG/PART/LEG/DEFAULT`, 'DEFAULT/', 'FOLDER', 'LEG', 'BASE-ROBOT')
           ]),
           mk(`${Y}/COMPONENT/LEG/PART/SERVO`, 'SERVO/', 'FOLDER', 'LEG', 'ALL', [
             mk(`${Y}/COMPONENT/LEG/PART/SERVO/MX-106`, 'MX-106/', 'FOLDER', 'LEG', 'ALL'),
             mk(`${Y}/COMPONENT/LEG/PART/SERVO/MX-64`, 'MX-64/', 'FOLDER', 'LEG', 'ALL')
-          ])
+          ]),
+          mk(`${Y}/COMPONENT/LEG/PART/SOLE`, 'SOLE/', 'FOLDER', 'LEG', 'ALL')
         ])
       ])
     ]),
-    // DESIGN_KEEPER
-    mk(`${Y}/DESIGN_KEEPER`, 'DESIGN_KEEPER/', 'FOLDER', 'DESIGN_KEEPER', 'BASE-ROBOT-KEEPER', [
-      mk(`${Y}/DESIGN_KEEPER/COVER_JETSON_BOTIS`, 'COVER_JETSON_BOTIS/', 'FOLDER', 'DESIGN_KEEPER', 'BASE-ROBOT-KEEPER'),
-      mk(`${Y}/DESIGN_KEEPER/COVER_NUC_BOTIS`, 'COVER_NUC_BOTIS/', 'FOLDER', 'DESIGN_KEEPER', 'BASE-ROBOT-KEEPER'),
-      mk(`${Y}/DESIGN_KEEPER/SERVO`, 'SERVO/', 'FOLDER', 'DESIGN_KEEPER', 'BASE-ROBOT-KEEPER', [
-        mk(`${Y}/DESIGN_KEEPER/SERVO/MX-28`, 'MX-28/', 'FOLDER', 'DESIGN_KEEPER', 'BASE-ROBOT-KEEPER'),
-        mk(`${Y}/DESIGN_KEEPER/SERVO/MX-64`, 'MX-64/', 'FOLDER', 'DESIGN_KEEPER', 'BASE-ROBOT-KEEPER')
+    // URDF
+    mk(`${Y}/URDF`, 'URDF/', 'FOLDER', 'URDF', 'ALL', [
+      mk(`${Y}/URDF/ROBOT_ASSEMBLY_URDF.SLDASM`, 'ROBOT_ASSEMBLY_URDF.SLDASM', 'ASSEMBLY', 'URDF', 'ALL', [], 'ROS / URDF'),
+      mk(`${Y}/URDF/rscuad_model`, 'rscuad_model/', 'FOLDER', 'URDF', 'ALL', [
+        mk(`${Y}/URDF/rscuad_model/config`, 'config/', 'FOLDER', 'URDF', 'ALL'),
+        mk(`${Y}/URDF/rscuad_model/launch`, 'launch/', 'FOLDER', 'URDF', 'ALL'),
+        mk(`${Y}/URDF/rscuad_model/meshes`, 'meshes/', 'FOLDER', 'URDF', 'ALL'),
+        mk(`${Y}/URDF/rscuad_model/textures`, 'textures/', 'FOLDER', 'URDF', 'ALL'),
+        mk(`${Y}/URDF/rscuad_model/urdf`, 'urdf/', 'FOLDER', 'URDF', 'ALL')
       ])
     ])
   ]);
@@ -235,7 +270,7 @@ export function getSeedData() {
         notes: 'Integrasi BASE_BODY, BATTERY 4S, MINI_PC Jetson, dan damper depan/belakang.'
       },
       {
-        id: 'd-05', year: '2026', assembly: 'BODY', folderPath: '2026/COMPONENT/BODY/PART/NECK_LOCK/V1',
+        id: 'd-05', year: '2026', assembly: 'BODY', folderPath: '2026/COMPONENT/BODY/PART/NECK_LOCK/DEFAULT/V1',
         versionFolder: 'V1', fileType: 'SLDPRT', variant: 'BASE-ROBOT', family: 'NECK_LOCK',
         fileName: 'U_NECK_LOCK.SLDPRT', parentId: null, designer: 'Nadia Kusuma', date: '2026-01-10',
         material: 'PETG-CF (3D Print)', status: 'Approved', isCommercial: false, hasStep: true, hasDxf: false,
@@ -243,7 +278,7 @@ export function getSeedData() {
         notes: 'Kunci leher awal untuk meredam getaran saat robot jatuh.'
       },
       {
-        id: 'd-06', year: '2026', assembly: 'BODY', folderPath: '2026/COMPONENT/BODY/PART/NECK_LOCK/V2',
+        id: 'd-06', year: '2026', assembly: 'BODY', folderPath: '2026/COMPONENT/BODY/PART/NECK_LOCK/DEFAULT/V2',
         versionFolder: 'V2', fileType: 'SLDPRT', variant: 'BASE-ROBOT', family: 'NECK_LOCK',
         fileName: 'U_NECK_LOCK.SLDPRT', parentId: 'd-05', designer: 'Nadia Kusuma', date: '2026-03-05',
         material: 'Aluminium 6061-T6', status: 'Revisi', isCommercial: false, hasStep: false, hasDxf: false,
@@ -275,7 +310,7 @@ export function getSeedData() {
         notes: 'Sub-assembly kaki kiri dengan 6-DOF MX-106 & MX-64 siap produksi CNC.'
       },
       {
-        id: 'd-10', year: '2026', assembly: 'LEG', folderPath: '2026/COMPONENT/LEG/PART/LEG_BALANCE/V2',
+        id: 'd-10', year: '2026', assembly: 'LEG', folderPath: '2026/COMPONENT/LEG/PART/LEG/BALANCE/V2',
         versionFolder: 'V2', fileType: 'SLDPRT', variant: 'BASE-ROBOT', family: 'LEG_BALANCE',
         fileName: 'L_LEG_BALANCE.SLDPRT', parentId: null, designer: 'Rafi Pratama', date: '2026-05-12',
         material: 'Aluminium 6061-T6', status: 'Approved', isCommercial: false, hasStep: true, hasDxf: true,
@@ -283,7 +318,7 @@ export function getSeedData() {
         notes: 'Penyeimbang ankle versi 2 dengan sudut kemiringan optimal untuk tendangan.'
       },
       {
-        id: 'd-11', year: '2026', assembly: 'DESIGN_KEEPER', folderPath: '2026/DESIGN_KEEPER/COVER_JETSON_BOTIS',
+        id: 'd-11', year: '2026', assembly: 'BODY', folderPath: '2026/COMPONENT/BODY/PART/MINI_PC/COVER_JETSON_BOTIS',
         versionFolder: 'V1', fileType: 'SLDPRT', variant: 'BASE-ROBOT-KEEPER', family: 'COVER_JETSON_BOTIS',
         fileName: 'B_COVER_JETSON_BOTIS.SLDPRT', parentId: null, designer: 'Arvin Mahmud', date: '2026-06-03',
         material: 'PETG-CF (3D Print)', status: 'Review', isCommercial: false, hasStep: true, hasDxf: false,
