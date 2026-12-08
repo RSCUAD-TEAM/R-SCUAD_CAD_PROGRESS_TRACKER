@@ -208,3 +208,161 @@ export function serializeTrackerJson(appData, activeYear = '2026') {
     designs: allDesigns
   };
 }
+
+function getDesignRepoPath(d) {
+  const rawFolder = String(d?.folderPath || '').replace(/^\/+|\/+$/g, '');
+  const fileName = String(d?.fileName || '').trim();
+  return /\.(SLDASM|SLDPRT)$/i.test(rawFolder)
+    ? rawFolder
+    : (rawFolder ? `${rawFolder}/${fileName}` : fileName);
+}
+
+export function syncDesignsWithGithubTree(existingDesigns, treeEntries, activeYear = '2026') {
+  const safeDesigns = Array.isArray(existingDesigns) ? existingDesigns : [];
+  const year = String(activeYear || '2026');
+  const prefix = `${year}/`;
+  const today = new Date().toISOString().split('T')[0];
+
+  const cadEntries = [];
+  const stepKeys = new Set();
+  const dxfKeys = new Set();
+
+  (treeEntries || []).forEach((item) => {
+    if (!item?.path || item.type !== 'blob' || !item.path.startsWith(prefix)) return;
+    const baseName = item.path.split('/').pop() || '';
+    if (!baseName || baseName.startsWith('~$') || baseName.startsWith('.')) return;
+
+    if (/\.(SLDPRT|SLDASM)$/i.test(baseName)) {
+      cadEntries.push(item);
+    } else if (/\.(STEP|STP)$/i.test(baseName)) {
+      stepKeys.add(item.path.replace(/\.(STEP|STP)$/i, '').toUpperCase());
+    } else if (/\.DXF$/i.test(baseName)) {
+      dxfKeys.add(item.path.replace(/\.DXF$/i, '').toUpperCase());
+    }
+  });
+
+  if (cadEntries.length === 0) {
+    return {
+      designs: safeDesigns,
+      stats: { totalCad: 0, added: 0, removed: 0, keptMissing: 0, updatedOutputs: 0 }
+    };
+  }
+
+  const livePathMap = new Map();
+  cadEntries.forEach((entry) => {
+    livePathMap.set(entry.path.toUpperCase(), entry);
+  });
+
+  const otherYearDesigns = [];
+  const yearDesigns = [];
+  safeDesigns.forEach((d) => {
+    if (String(d?.year || '2026') === year) yearDesigns.push(d);
+    else otherYearDesigns.push(d);
+  });
+
+  const matchedKeys = new Set();
+  const keptDesigns = [];
+  let removed = 0;
+  let keptMissing = 0;
+  let updatedOutputs = 0;
+
+  yearDesigns.forEach((d) => {
+    const fullPath = getDesignRepoPath(d);
+    const pathKey = fullPath.toUpperCase();
+
+    if (livePathMap.has(pathKey)) {
+      matchedKeys.add(pathKey);
+      const stemKey = fullPath.replace(/\.(SLDPRT|SLDASM)$/i, '').toUpperCase();
+      const nextHasStep = Boolean(d.hasStep || stepKeys.has(stemKey));
+      const nextHasDxf = Boolean(d.hasDxf || dxfKeys.has(stemKey));
+      if (nextHasStep !== Boolean(d.hasStep) || nextHasDxf !== Boolean(d.hasDxf)) {
+        updatedOutputs += 1;
+        keptDesigns.push({ ...d, hasStep: nextHasStep, hasDxf: nextHasDxf });
+      } else {
+        keptDesigns.push(d);
+      }
+      return;
+    }
+
+    const isAutoId = /^(comp|gh)-/i.test(String(d?.id || ''));
+    const isDefaultMeta =
+      (d?.status === 'In Progress' || !d?.status) &&
+      (!d?.designer || d.designer === 'Tim Mekanik') &&
+      !String(d?.notes || '').trim() &&
+      !String(d?.reason || '').trim() &&
+      !d?.parentId;
+
+    if (isAutoId && isDefaultMeta) {
+      removed += 1;
+    } else {
+      keptMissing += 1;
+      keptDesigns.push(d);
+    }
+  });
+
+  const existingIds = new Set(safeDesigns.map(d => d?.id).filter(Boolean));
+  const addedDesigns = [];
+  let added = 0;
+
+  cadEntries.forEach((entry) => {
+    const pathKey = entry.path.toUpperCase();
+    if (matchedKeys.has(pathKey)) return;
+    matchedKeys.add(pathKey);
+
+    const fileName = entry.path.split('/').pop() || '';
+    const isAsm = /\.SLDASM$/i.test(fileName);
+    const lastSlash = entry.path.lastIndexOf('/');
+    const folderPath = isAsm
+      ? entry.path
+      : (lastSlash >= 0 ? entry.path.slice(0, lastSlash) : year);
+    const assembly = inferSubsystemFromPath(entry.path);
+    const variant = /KEEPER|BOTIS/i.test(entry.path) ? 'BASE-ROBOT-KEEPER' : 'BASE-ROBOT';
+    const versionFolder = detectVersionFolder(entry.path);
+    const family = fileName.replace(/\.(SLDPRT|SLDASM)$/i, '');
+    const isCommercial = isCommercialComponent(entry.path, fileName);
+    const stemKey = entry.path.replace(/\.(SLDPRT|SLDASM)$/i, '').toUpperCase();
+
+    const slug = entry.path.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    let candidateId = `gh-${year}-${slug}`;
+    let suffix = 1;
+    while (existingIds.has(candidateId)) {
+      suffix += 1;
+      candidateId = `gh-${year}-${slug}-${suffix}`;
+    }
+    existingIds.add(candidateId);
+
+    added += 1;
+    addedDesigns.push({
+      id: candidateId,
+      year,
+      assembly,
+      folderPath,
+      versionFolder,
+      fileType: isAsm ? 'SLDASM' : 'SLDPRT',
+      variant,
+      family,
+      fileName,
+      parentId: null,
+      designer: 'Tim Mekanik',
+      date: today,
+      material: isCommercial ? 'Komponen Komersial' : '',
+      status: 'In Progress',
+      isCommercial,
+      hasStep: stepKeys.has(stemKey),
+      hasDxf: dxfKeys.has(stemKey),
+      reason: '',
+      notes: ''
+    });
+  });
+
+  return {
+    designs: [...otherYearDesigns, ...keptDesigns, ...addedDesigns],
+    stats: {
+      totalCad: cadEntries.length,
+      added,
+      removed,
+      keptMissing,
+      updatedOutputs
+    }
+  };
+}

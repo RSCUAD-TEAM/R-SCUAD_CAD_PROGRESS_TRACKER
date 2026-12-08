@@ -14,7 +14,7 @@ import {
 } from './utils/namingValidator';
 import { designsToCsv, parseCsvToDesigns } from './utils/csvHelper';
 import { exportTrackerToExcel } from './utils/excelExport';
-import { parseTrackerJson, serializeTrackerJson } from './utils/trackerJsonAdapter';
+import { parseTrackerJson, serializeTrackerJson, syncDesignsWithGithubTree } from './utils/trackerJsonAdapter';
 import { TreeNodeView, InspectorPanel } from './components/TreeExplorer';
 import LineageGraphView from './components/LineageGraph';
 import TrackerTableView from './components/TrackerTable';
@@ -80,6 +80,7 @@ export default function App() {
   const [downloadingKey, setDownloadingKey] = useState(null);
   const [exportingExcel, setExportingExcel] = useState(false);
   const autoPulledRef = useRef(false);
+  const latestAppDataRef = useRef(appData);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authSession, setAuthSession] = useState(null);
   const [checkingSavedToken, setCheckingSavedToken] = useState(() => !!(ghConfig.token && ghConfig.token.trim()));
@@ -148,6 +149,7 @@ export default function App() {
   }, [theme]);
 
   useEffect(() => {
+    latestAppDataRef.current = appData;
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); } catch { }
   }, [appData]);
 
@@ -564,13 +566,29 @@ export default function App() {
       );
       if (!res.ok) throw new Error(`HTTP ${res.status} — Cek nama repo, branch, atau PAT.`);
       const data = await res.json();
-      const cadFiles = (data.tree || []).filter(t => t.path.startsWith(`${activeYear}/`) && /\.(SLDPRT|SLDASM)$/i.test(t.path));
+      const cadFiles = (data.tree || []).filter(t => {
+        if (t.type !== 'blob' || !t.path?.startsWith(`${activeYear}/`)) return false;
+        const baseName = t.path.split('/').pop() || '';
+        return !baseName.startsWith('~$') && !baseName.startsWith('.') && /\.(SLDPRT|SLDASM)$/i.test(baseName);
+      });
       const builtTree = buildTreeFromGithubEntries(data.tree || [], activeYear);
+      const previewSync = syncDesignsWithGithubTree(latestAppDataRef.current?.designs || [], data.tree || [], activeYear);
+      const { stats } = previewSync;
+
+      if (builtTree || stats.added > 0 || stats.removed > 0 || stats.updatedOutputs > 0) {
+        setAppData(prev => {
+          const synced = syncDesignsWithGithubTree(prev.designs, data.tree || [], activeYear);
+          const next = {
+            ...prev,
+            treesByYear: builtTree ? { ...prev.treesByYear, [activeYear]: builtTree } : prev.treesByYear,
+            designs: synced.designs
+          };
+          latestAppDataRef.current = next;
+          return next;
+        });
+      }
+
       if (builtTree) {
-        setAppData(prev => ({
-          ...prev,
-          treesByYear: { ...prev.treesByYear, [activeYear]: builtTree }
-        }));
         const allIds = new Set();
         const walkIds = (n) => { allIds.add(n.id); if (n.children) n.children.forEach(walkIds); };
         walkIds(builtTree);
@@ -581,11 +599,22 @@ export default function App() {
           ...(allIds.has(`${activeYear}/COMPONENT`) ? { [`${activeYear}/COMPONENT`]: true } : {})
         }));
       }
+
       addGhLog(`Scan selesai: ditemukan ${cadFiles.length} file .SLDPRT/.SLDASM di folder ${activeYear}/`, 'ok');
+      const syncParts = [`+${stats.added} baru`, `-${stats.removed} usang dihapus`];
+      if (stats.updatedOutputs > 0) syncParts.push(`${stats.updatedOutputs} STEP/DXF terdeteksi`);
+      addGhLog(`Sync daftar CAD: ${syncParts.join(', ')}`, 'ok');
+      if (stats.keptMissing > 0) {
+        addGhLog(`${stats.keptMissing} item tidak ada di repo dipertahankan karena memiliki metadata/status khusus`, 'info');
+      }
       cadFiles.slice(0, 8).forEach(f => addGhLog(`  • ${f.path}`, 'info'));
       setTreeSource(`GitHub: ${owner}/${repo}`);
-      if (!silent) {
-        pushToast(`Struktur folder ${activeYear}/ disinkronkan (${cadFiles.length} file CAD).`, 'success');
+
+      if (!silent || stats.added > 0 || stats.removed > 0 || stats.updatedOutputs > 0) {
+        pushToast(
+          `Sinkronisasi ${activeYear}/ selesai (${cadFiles.length} file CAD: +${stats.added} baru, -${stats.removed} usang).`,
+          'success'
+        );
       }
     } catch (err) {
       addGhLog(`Gagal Scan: ${err.message}`, silent ? 'muted' : 'err');
@@ -623,6 +652,7 @@ export default function App() {
       const data = await res.json();
       const parsed = JSON.parse(fromB64(data.content));
       const result = parseTrackerJson(parsed, { activeYear, fallbackData: appData });
+      latestAppDataRef.current = result.appData;
       setAppData(result.appData);
       setGhSyncStatus('synced');
       if (result.sourceFormat === 'components') {
