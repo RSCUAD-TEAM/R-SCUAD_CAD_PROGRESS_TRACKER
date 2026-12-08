@@ -14,6 +14,7 @@ import {
 } from './utils/namingValidator';
 import { designsToCsv, parseCsvToDesigns } from './utils/csvHelper';
 import { exportTrackerToExcel } from './utils/excelExport';
+import { parseTrackerJson, serializeTrackerJson } from './utils/trackerJsonAdapter';
 import { TreeNodeView, InspectorPanel } from './components/TreeExplorer';
 import LineageGraphView from './components/LineageGraph';
 import TrackerTableView from './components/TrackerTable';
@@ -621,11 +622,21 @@ export default function App() {
       }
       const data = await res.json();
       const parsed = JSON.parse(fromB64(data.content));
-      if (!parsed || !Array.isArray(parsed.designs)) throw new Error('Format JSON tidak valid.');
-      setAppData(parsed);
+      const result = parseTrackerJson(parsed, { activeYear, fallbackData: appData });
+      setAppData(result.appData);
       setGhSyncStatus('synced');
-      addGhLog(`${silent ? 'Auto-Pull' : 'Pull'} sukses: ${parsed.designs.length} item desain dimuat.`, 'ok');
-      pushToast(silent ? 'Data disinkronkan otomatis dari GitHub.' : 'Data berhasil di-Pull dari GitHub.', 'success');
+      if (result.sourceFormat === 'components') {
+        addGhLog(`${silent ? 'Auto-Pull' : 'Pull'} sukses: ${result.count} komponen CAD dimuat & dikonversi dari format components.`, 'ok');
+        pushToast(
+          silent
+            ? `${result.count} komponen CAD disinkronkan otomatis dari GitHub.`
+            : `${result.count} komponen CAD berhasil di-Pull & dikonversi dari GitHub.`,
+          'success'
+        );
+      } else {
+        addGhLog(`${silent ? 'Auto-Pull' : 'Pull'} sukses: ${result.count} item desain dimuat.`, 'ok');
+        pushToast(silent ? 'Data disinkronkan otomatis dari GitHub.' : 'Data berhasil di-Pull dari GitHub.', 'success');
+      }
     } catch (err) {
       setGhSyncStatus(silent ? 'offline' : 'error');
       addGhLog(`Gagal ${silent ? 'Auto-Pull' : 'Pull'}: ${err.message}`, silent ? 'muted' : 'err');
@@ -701,9 +712,10 @@ export default function App() {
       let sha;
       const chk = await fetch(`${url}?ref=${encodeURIComponent(ghConfig.branch || 'main')}`, { headers: ghHeaders() });
       if (chk.ok) sha = (await chk.json()).sha;
+      const payload = serializeTrackerJson(appData, activeYear);
       const body = {
         message: `Update R-SCUAD PLM Tracker (${new Date().toISOString().split('T')[0]})`,
-        content: toB64(JSON.stringify(appData, null, 2)),
+        content: toB64(JSON.stringify(payload, null, 2)),
         branch: ghConfig.branch || 'main'
       };
       if (sha) body.sha = sha;
@@ -823,7 +835,8 @@ export default function App() {
   };
 
   const exportJSON = () => {
-    const blob = new Blob([JSON.stringify(appData, null, 2)], { type: 'application/json' });
+    const payload = serializeTrackerJson(appData, activeYear);
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url; a.download = `RSCUAD_PLM_${activeYear}.json`; a.click();
@@ -838,17 +851,18 @@ export default function App() {
     r.onload = (ev) => {
       try {
         const p = JSON.parse(ev.target.result);
-        if (p && Array.isArray(p.designs)) {
-          const normalized = {
-            ...p,
-            years: p.years || ['2026'],
-            treesByYear: p.treesByYear || { '2026': buildTreeForYear('2026') }
-          };
-          setAppData(normalized);
-          setActiveYear(normalized.years[0]);
-          pushToast('Data JSON berhasil diimpor.', 'success');
-        } else pushToast('Format JSON tidak valid.', 'error');
-      } catch { pushToast('Gagal membaca JSON.', 'error'); }
+        const result = parseTrackerJson(p, { activeYear, fallbackData: appData });
+        setAppData(result.appData);
+        setActiveYear(result.appData.years[0]);
+        pushToast(
+          result.sourceFormat === 'components'
+            ? `${result.count} komponen CAD berhasil diimpor & dikonversi.`
+            : 'Data JSON berhasil diimpor.',
+          'success'
+        );
+      } catch (err) {
+        pushToast(err?.message || 'Gagal membaca JSON.', 'error');
+      }
     };
     r.readAsText(file);
     e.target.value = '';
