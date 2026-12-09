@@ -1,6 +1,7 @@
 import React from 'react';
 import { Copy, Download, Upload, RotateCcw, FileSpreadsheet, Loader2 } from 'lucide-react';
 import { ASCII_STRUCTURE_2026, getSeedData } from '../data/seed2026';
+import StatusBadge from './StatusBadge';
 
 export default function GuideView({
   gen,
@@ -183,6 +184,35 @@ export default function GuideView({
                   <strong>Error Lisensi <span className="font-mono">(-15,10,10061)</span>:</strong> pastikan koneksi VPN/server SolidNetWork License Manager aktif lalu restart service lisensi Windows bila error muncul.
                 </li>
                 <li>Ekspor <span className="font-mono">.STEP</span> untuk 3D printing/tukar software; ekspor <span className="font-mono">.DXF</span> untuk cutting.</li>
+              </ul>
+            </div>
+            <div>
+              <div className="font-semibold mb-1.5">4. Panduan Penggunaan Status Desain</div>
+              <ul className={`space-y-1.5 ${ui.textSec}`}>
+                <li className="flex items-start gap-2">
+                  <span className="shrink-0 mt-0.5"><StatusBadge status="Draft" isDark={isDark} /></span>
+                  <span>Konsep atau desain awal baru dibuat; geometri belum lengkap dan belum siap diperiksa tim.</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="shrink-0 mt-0.5"><StatusBadge status="In Progress" isDark={isDark} /></span>
+                  <span>Sedang aktif dikerjakan/dimodelkan (juga status bawaan otomatis untuk file CAD baru hasil sync dari GitHub).</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="shrink-0 mt-0.5"><StatusBadge status="Review" isDark={isDark} /></span>
+                  <span>Pemodelan selesai dan siap diperiksa tim/koordinator (<em>interference</em>, toleransi, dan kepatuhan penamaan).</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="shrink-0 mt-0.5"><StatusBadge status="Revisi" isDark={isDark} /></span>
+                  <span>Ditemukan kendala saat review/uji lapangan dan sedang diperbaiki (disarankan mengisi kolom <strong>Masalah Sebelumnya</strong>).</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="shrink-0 mt-0.5"><StatusBadge status="Approved" isDark={isDark} /></span>
+                  <span>Desain final yang sudah disetujui, termasuk komponen bawaan pabrik (<strong>Pabrikan / COTS</strong>). Masuk hitungan <strong>Tingkat Persetujuan</strong> di Dashboard.</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="shrink-0 mt-0.5"><StatusBadge status="Manufaktur" isDark={isDark} /></span>
+                  <span>Desain final yang sudah diekspor ke <span className="font-mono">.STEP</span> / <span className="font-mono">.DXF</span> dan siap atau sedang diproduksi (3D Print, CNC, Laser Cutting).</span>
+                </li>
               </ul>
             </div>
             <pre className={`font-mono text-[11px] leading-relaxed p-3 rounded-[4px] border overflow-x-auto ${ui.subtle} ${ui.border}`}>
