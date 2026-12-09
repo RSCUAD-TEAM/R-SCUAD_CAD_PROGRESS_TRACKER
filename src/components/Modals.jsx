@@ -111,7 +111,7 @@ export function DesignFormModal({ editDesign, preset, activeYear, flatNodes, nod
       hasStep: form.hasStep || !!stepFile,
       hasDxf: form.hasDxf || !!dxfFile,
       reason: (form.reason || '').trim(),
-      notes: form.notes.trim()
+      notes: (form.notes || '').trim()
     };
 
     if (!cadFile && !stepFile && !dxfFile) {
@@ -257,9 +257,8 @@ export function DesignFormModal({ editDesign, preset, activeYear, flatNodes, nod
         </div>
 
         <div>
-          <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Masalah Sebelumnya *</label>
+          <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Masalah Sebelumnya (Opsional)</label>
           <textarea
-            required
             rows={2}
             value={form.reason || ''}
             onChange={(e) => setForm({ ...form, reason: e.target.value })}
@@ -269,8 +268,8 @@ export function DesignFormModal({ editDesign, preset, activeYear, flatNodes, nod
         </div>
 
         <div>
-          <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Catatan Revisi / Solusi (Changelog) *</label>
-          <textarea required rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Jelaskan perubahan geometri, mate, toleransi, atau bobot..." className={`w-full px-2.5 py-1.5 text-[12px] rounded-[4px] border outline-none ${ui.input}`} />
+          <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Catatan Revisi / Solusi (Changelog) (Opsional)</label>
+          <textarea rows={3} value={form.notes || ''} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Jelaskan perubahan geometri, mate, toleransi, atau bobot..." className={`w-full px-2.5 py-1.5 text-[12px] rounded-[4px] border outline-none ${ui.input}`} />
         </div>
 
         {/* Upload File Fisik ke GitHub (Opsional) */}
