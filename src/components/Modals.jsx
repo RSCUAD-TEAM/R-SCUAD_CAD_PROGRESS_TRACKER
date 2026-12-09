@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { X, Lock, GitBranch, Download, Loader2, Upload } from 'lucide-react';
 import { validateNaming, computeAutoFix } from '../utils/namingValidator';
-import { LOCKED_REPO } from '../data/seed2026';
+import { LOCKED_REPO, VARIANT_OPTIONS, normalizeVariant } from '../data/seed2026';
 
 export function ModalShell({ title, small, onClose, footer, children, ui }) {
   return (
@@ -26,7 +26,7 @@ export function ModalShell({ title, small, onClose, footer, children, ui }) {
 
 export function DesignFormModal({ editDesign, preset, activeYear, flatNodes, nodeMap, yearDesigns, families, masterData, isDark, ui, onClose, onSave }) {
   const [form, setForm] = useState(() => {
-    if (editDesign) return { reason: '', ...editDesign };
+    if (editDesign) return { reason: '', ...editDesign, variant: normalizeVariant(editDesign.variant || 'BASE-ROBOT') };
     const fam = (preset.family || '').toUpperCase();
     const count = fam ? yearDesigns.filter(x => x.family === fam).length : 0;
     const fType = preset.fileType || 'SLDPRT';
@@ -36,7 +36,7 @@ export function DesignFormModal({ editDesign, preset, activeYear, flatNodes, nod
       folderPath: (preset.folderPath && nodeMap[preset.folderPath]) ? preset.folderPath : (flatNodes[0]?.id || `${activeYear}`),
       versionFolder: fam ? `V${count + 1}` : 'V1',
       fileType: fType,
-      variant: preset.variant || 'BASE-ROBOT',
+      variant: normalizeVariant(preset.variant || 'BASE-ROBOT'),
       family: fam,
       fileName: fam ? `${fam}.${fType}` : '',
       parentId: preset.parentId || '',
@@ -189,7 +189,7 @@ export function DesignFormModal({ editDesign, preset, activeYear, flatNodes, nod
           </div>
           <div>
             <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Folder Versi *</label>
-            <input required value={form.versionFolder} onChange={(e) => setForm({ ...form, versionFolder: e.target.value })} placeholder="V1 / V2 / KEEPER" className={`w-full px-2.5 py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`} />
+            <input required value={form.versionFolder} onChange={(e) => setForm({ ...form, versionFolder: e.target.value })} placeholder="V1 / V2 / KEEPER / BALANCE" className={`w-full px-2.5 py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`} />
           </div>
         </div>
 
@@ -213,8 +213,7 @@ export function DesignFormModal({ editDesign, preset, activeYear, flatNodes, nod
           <div>
             <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Varian Robot *</label>
             <select value={form.variant} onChange={(e) => setForm({ ...form, variant: e.target.value })} className={`w-full px-2.5 py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`}>
-              <option value="BASE-ROBOT">BASE-ROBOT</option>
-              <option value="BASE-ROBOT-KEEPER">BASE-ROBOT-KEEPER</option>
+              {VARIANT_OPTIONS.map(v => <option key={v} value={v}>{v}</option>)}
             </select>
           </div>
           <div>

@@ -77,13 +77,27 @@ export default function GuideView({
             <input type="text" value={gen.name} onChange={(e) => setGen({ ...gen, name: e.target.value })} className={`w-full px-2 py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`} />
           </div>
           <div>
-            <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Dimensi (Opsional)</label>
-            <input type="text" value={gen.dim} placeholder="28MM / 3S" onChange={(e) => setGen({ ...gen, dim: e.target.value })} className={`w-full px-2 py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`} />
+            {gen.type === 'SLDASM' ? (
+              <>
+                <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Varian Assembly</label>
+                <select value={gen.asmVariant || ''} onChange={(e) => setGen({ ...gen, asmVariant: e.target.value })} className={`w-full px-2 py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`}>
+                  <option value="">Default (Standar)</option>
+                  <option value="KEEPER">_KEEPER</option>
+                  <option value="BALANCE">_BALANCE</option>
+                  <option value="URDF">_URDF</option>
+                </select>
+              </>
+            ) : (
+              <>
+                <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>5. Detail / Dimensi</label>
+                <input type="text" value={gen.dim} placeholder="5_2MM / 28MM / 3S" onChange={(e) => setGen({ ...gen, dim: e.target.value })} className={`w-full px-2 py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`} />
+              </>
+            )}
           </div>
           <div>
             <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Folder Versi</label>
             <select value={gen.ver} onChange={(e) => setGen({ ...gen, ver: e.target.value })} className={`w-full px-2 py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`}>
-              {['V1', 'V2', 'V3', 'KEEPER'].map(v => <option key={v} value={v}>{v}</option>)}
+              {['V1', 'V2', 'V3', 'KEEPER', 'BALANCE', 'URDF'].map(v => <option key={v} value={v}>{v}</option>)}
             </select>
           </div>
         </div>
@@ -117,25 +131,57 @@ export default function GuideView({
             <div>
               <div className="font-semibold mb-1">1. Struktur Folder Global</div>
               <ul className={`list-disc pl-4 space-y-1 ${ui.textSec}`}>
-                <li>Seluruh file desain disimpan di <span className="font-mono">R-SCUAD-BASE-DESIGN/&lt;TAHUN&gt;/</span>. Jangan simpan file CAD langsung di root.</li>
-                <li>Setiap folder tahunan wajib memiliki <span className="font-mono">README.md</span> sendiri.</li>
-                <li>Untuk tahun baru, kloning struktur <span className="font-mono">2026/</span>. Folder tahun lama jangan diubah/rename (arsip riwayat).</li>
+                <li>Seluruh file desain disimpan di <span className="font-mono">R-SCUAD-BASE-DESIGN/&lt;TAHUN&gt;/</span>. Jangan simpan file CAD langsung di root repo.</li>
+                <li>Arsip desain lama dipindahkan ke folder <span className="font-mono">ARCHIVE/</span>; package ROS &amp; ekspor URDF disimpan di <span className="font-mono">URDF/</span>.</li>
+                <li>Setiap folder tahunan wajib memiliki <span className="font-mono">README.md</span> sendiri. Untuk tahun baru, kloning struktur <span className="font-mono">2026/</span> tanpa me-rename arsip tahun lama.</li>
               </ul>
             </div>
             <div>
               <div className="font-semibold mb-1">2. Aturan Penamaan Global</div>
               <ul className={`list-disc pl-4 space-y-1 ${ui.textSec}`}>
-                <li>Karakter diizinkan: <span className="font-mono">A-Z, a-z, 0-9, _, -</span>. Dilarang spasi, <span className="font-mono">^ &amp; # %</span>.</li>
-                <li>Format: <span className="font-mono">SNAKE_CASE</span> UPPERCASE.</li>
-                <li>Part: <span className="font-mono">[ARAH]_[NAMA]_[DIMENSI].SLDPRT</span> &middot; Assembly: <span className="font-mono">[SISI]_[SISTEM]_ASSEMBLY.SLDASM</span>.</li>
-                <li>Versi hanya disimpan sebagai folder <span className="font-mono">V1/</span>, <span className="font-mono">V2/</span>; nama file di dalamnya <strong>tetap bersih tanpa _V</strong>.</li>
-                <li>Komponen komersial dibiarkan sesuai pabrikan (<span className="font-mono">MX-28, MX-64, MX-106, HN07-N101</span>).</li>
+                <li>
+                  Urutan slot token: <span className="font-mono">[SISI_] [POSISI_] [KETINGGIAN_] NAMA [_DETAIL]</span>
+                  {' '}(<span className="font-mono">L_</span>/<span className="font-mono">R_</span> di slot 1 = Left/Right;{' '}
+                  <span className="font-mono">F_</span>/<span className="font-mono">B_</span> di slot 2 = Front/Back;{' '}
+                  <span className="font-mono">U_</span>/<span className="font-mono">L_</span> di slot 3 = Upper/Lower).
+                </li>
+                <li>
+                  Format <span className="font-mono">UPPER_SNAKE_CASE</span> (<span className="font-mono">A-Z, 0-9, _, -</span>). Dilarang spasi, simbol ilegal, serta{' '}
+                  <strong>dilarang titik desimal di dalam nama file</strong> (contoh: <span className="font-mono">5.2</span> harus ditulis <span className="font-mono">5_2</span>).
+                </li>
+                <li>
+                  File <span className="font-mono">.SLDASM</span> wajib berakhiran <span className="font-mono">_ASSEMBLY.SLDASM</span>. Akhiran varian resmi yang diizinkan setelahnya adalah{' '}
+                  <span className="font-mono">_KEEPER</span>, <span className="font-mono">_BALANCE</span>, dan <span className="font-mono">_URDF</span>{' '}
+                  (misal: <span className="font-mono">ROBOT_ASSEMBLY_URDF.SLDASM</span>, <span className="font-mono">BODY_KEEPER_ASSEMBLY.SLDASM</span>, <span className="font-mono">LEG_BALANCE_ASSEMBLY.SLDASM</span>).
+                </li>
+                <li>
+                  Versi hanya disimpan sebagai folder <span className="font-mono">V1/</span>, <span className="font-mono">V2/</span>; nama file <strong>tetap bersih tanpa _V</strong> dan{' '}
+                  <strong>dilarang suffix sementara</strong> (<span className="font-mono">_OLD, _NEW, _BACKUP, _COPY</span>).
+                </li>
+                <li>
+                  <strong>Whitelist Komponen Komersial (COTS):</strong>{' '}
+                  <span className="font-mono">MX-28, MX-64, MX-106, HN07-N101, HN07-i101, HN05-i101, FR05-F101, NUC7i5BN-NUC7i7BN, Battery4S2200mAh40C, Battery3S, XT60MaleConnector</span>{' '}
+                  dikecualikan dari aturan <span className="font-mono">UPPER_SNAKE_CASE</span> dan tanda hubung <span className="font-mono">-</span>.
+                </li>
+                <li>
+                  <strong>Pengecualian Package ROS / URDF (<span className="font-mono">2026/URDF/</span>):</strong> file <span className="font-mono">.urdf, .xacro, .yaml, .launch, .stl, .dae</span>{' '}
+                  mengikuti standar ROS <span className="font-mono">lowercase_snake_case</span> (bebas pemeriksaan huruf kapital).
+                </li>
               </ul>
             </div>
             <div>
               <div className="font-semibold mb-1">3. Catatan Perawatan SolidWorks</div>
               <ul className={`list-disc pl-4 space-y-1 ${ui.textSec}`}>
                 <li>Jangan rename/pindah file SolidWorks di luar aplikasi agar referensi assembly tidak putus.</li>
+                <li>
+                  <strong>External Reference:</strong> lakukan <span className="font-mono">Lock All</span> atau <span className="font-mono">Break All</span> pada External Reference part sebelum rilis agar tidak konflik lintas sub-assembly.
+                </li>
+                <li>
+                  <strong>Performa Assembly:</strong> lakukan <span className="font-mono">Suppress</span> pada model servo <span className="font-mono">MX-28</span> atau komponen detail saat mengedit assembly besar agar rebuild lebih ringan.
+                </li>
+                <li>
+                  <strong>Error Lisensi <span className="font-mono">(-15,10,10061)</span>:</strong> pastikan koneksi VPN/server SolidNetWork License Manager aktif lalu restart service lisensi Windows bila error muncul.
+                </li>
                 <li>Ekspor <span className="font-mono">.STEP</span> untuk 3D printing/tukar software; ekspor <span className="font-mono">.DXF</span> untuk cutting.</li>
               </ul>
             </div>

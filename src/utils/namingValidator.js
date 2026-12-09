@@ -1,28 +1,67 @@
+const COTS_WHITELIST_RE = /^(?:MX-28|MX-64|MX-106|HN07-N101|HN07-i101|HN05-i101|HN05-N101|FR05-F101|FR05-S101|FR05-H120|FR07-H101|FR08-H101|MF106ZZ|MF128ZZ|NUC7i5BN-NUC7i7BN|Battery4S2200mAh40C|Battery3S|XT60MaleConnector|LOGITECH_C920|JETSON_XAVIER|THRUST_WASHER)(?:$|[._-])/i;
+const ROS_URDF_EXT_RE = /\.(urdf|xacro|yaml|yml|launch|stl|dae)$/i;
+const OFFICIAL_SLDASM_RE = /^[A-Z0-9_]+_ASSEMBLY(?:_(?:KEEPER|BALANCE|URDF))?\.SLDASM$/;
+const TEMP_SUFFIX_RE = /(?:^|[_-])(OLD|NEW|BACKUP|COPY)(?:$|[_-])/i;
+
+export function isCommercialWhitelist(fileName, isCommercial) {
+  if (isCommercial === true || String(isCommercial || '').trim().toUpperCase() === 'YA') {
+    return true;
+  }
+  const baseName = String(fileName || '').trim().split('/').pop() || '';
+  const stem = baseName.replace(/\.(SLDPRT|SLDASM|STEP|STP|DXF)$/i, '');
+  return COTS_WHITELIST_RE.test(stem);
+}
+
+export function isUrdfPackagePath(folderPath, fileName) {
+  return /(^|\/)URDF(\/|$)/i.test(String(folderPath || '')) || /(^|\/)URDF\//i.test(String(fileName || ''));
+}
+
 export function validateNaming(fileName, fileType, folderPath, isCommercial) {
   const errors = [];
   const name = (fileName || '').trim();
   if (!name) return { valid: false, errors: ['Nama file wajib diisi.'] };
 
+  if (/\s/.test(name)) {
+    errors.push('Dilarang menggunakan spasi pada nama file.');
+  }
+
+  const inUrdfPkg = isUrdfPackagePath(folderPath, name);
+  const isRosExt = ROS_URDF_EXT_RE.test(name);
+  const commercial = isCommercialWhitelist(name, isCommercial);
+
+  if (inUrdfPkg && (isRosExt || !/\.(SLDPRT|SLDASM)$/i.test(name))) {
+    if (!/^[a-z0-9_.-]+$/i.test(name)) {
+      errors.push('Karakter ilegal pada package ROS/URDF. Hanya a-z, A-Z, 0-9, _, -, dan titik yang diizinkan.');
+    }
+    return { valid: errors.length === 0, errors };
+  }
+
   const expectedExt = fileType === 'SLDASM' ? '.SLDASM' : '.SLDPRT';
   if (!name.toUpperCase().endsWith(expectedExt)) {
     errors.push(`Ekstensi harus ${expectedExt}.`);
   }
-  if (/\s/.test(name)) {
-    errors.push('Dilarang menggunakan spasi pada nama file.');
-  }
   if (!/^[A-Za-z0-9_.-]+$/.test(name)) {
     errors.push('Karakter ilegal terdeteksi. Hanya A-Z, 0-9, _, -, dan titik ekstensi yang diizinkan.');
   }
-  if (!isCommercial) {
+  if (!commercial) {
     const stem = name.replace(/\.(SLDPRT|SLDASM)$/i, '');
-    if (stem !== stem.toUpperCase()) {
+    if (stem.includes('.')) {
+      errors.push('Dilarang menggunakan titik desimal di dalam nama file (contoh: 5.2 harus ditulis 5_2).');
+    }
+    if (!inUrdfPkg && stem !== stem.toUpperCase()) {
       errors.push('Wajib menggunakan UPPER_SNAKE_CASE.');
     }
     if (/(^|[_-])V\d*$/i.test(stem) || /_V\d+(_|$)/i.test(stem)) {
       errors.push('Dilarang menulis _V / _V1 di nama file. Simpan versi di folder V1/, V2/ saja.');
     }
-    if (fileType === 'SLDASM' && !stem.toUpperCase().endsWith('ASSEMBLY')) {
-      errors.push('File .SLDASM wajib diakhiri _ASSEMBLY.SLDASM.');
+    if (TEMP_SUFFIX_RE.test(stem)) {
+      errors.push('Dilarang menggunakan suffix status sementara (_OLD, _NEW, _BACKUP, _COPY). Pindahkan arsip lama ke folder ARCHIVE/.');
+    }
+    if (fileType === 'SLDASM') {
+      const asmCheckName = inUrdfPkg ? name.toUpperCase() : name;
+      if (!OFFICIAL_SLDASM_RE.test(asmCheckName)) {
+        errors.push('File .SLDASM wajib menggunakan format <NAMA>_ASSEMBLY.SLDASM (varian resmi diizinkan: _KEEPER, _BALANCE, _URDF).');
+      }
     }
   }
   return { valid: errors.length === 0, errors };
@@ -30,6 +69,7 @@ export function validateNaming(fileName, fileType, folderPath, isCommercial) {
 
 export function computeAutoFix(d) {
   const ext = d.fileType === 'SLDASM' ? '.SLDASM' : '.SLDPRT';
+  const commercial = isCommercialWhitelist(d.fileName, d.isCommercial);
   let stem = (d.fileName || '').trim().replace(/\.(SLDPRT|SLDASM)$/i, '');
   let detectedVer = (d.versionFolder || '').trim().toUpperCase();
 
@@ -41,10 +81,13 @@ export function computeAutoFix(d) {
     stem = stem.replace(/(?:[_-])V$/i, '');
   }
 
-  if (!d.isCommercial) {
-    stem = stem.toUpperCase().replace(/[^A-Z0-9_-]+/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
+  if (!commercial) {
+    stem = stem
+      .replace(/(?:[_-])(OLD|NEW|BACKUP|COPY)(?=$|[_-])/gi, '')
+      .replace(/^(OLD|NEW|BACKUP|COPY)[_-]/gi, '');
+    stem = stem.replace(/\./g, '_').toUpperCase().replace(/[^A-Z0-9_-]+/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
     if (!stem) stem = (d.family || 'PART').toUpperCase();
-    if (d.fileType === 'SLDASM' && !stem.endsWith('ASSEMBLY')) {
+    if (d.fileType === 'SLDASM' && !/(?:^|_)ASSEMBLY(?:_(?:KEEPER|BALANCE|URDF))?$/.test(stem)) {
       stem = `${stem}_ASSEMBLY`;
     }
   }
@@ -142,7 +185,9 @@ export function buildTreeFromGithubEntries(entries, year) {
   };
   const inferVariant = (p) => {
     const upper = p.toUpperCase();
-    if (upper.includes('/KEEPER') || upper.includes('_KEEPER')) return 'BASE-ROBOT-KEEPER';
+    if (upper.includes('/URDF') || upper.includes('_URDF')) return 'URDF';
+    if (upper.includes('/BALANCE') || upper.includes('_BALANCE')) return 'BALANCE';
+    if (upper.includes('/KEEPER') || upper.includes('_KEEPER') || upper.includes('BOTIS')) return 'KEEPER';
     if (upper.includes('/DEFAULT') || upper.endsWith('/ROBOT_ASSEMBLY.SLDASM')) return 'BASE-ROBOT';
     return 'ALL';
   };

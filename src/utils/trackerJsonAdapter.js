@@ -1,4 +1,5 @@
 import { buildTreeForYear } from '../data/seed2026';
+import { isCommercialWhitelist } from './namingValidator';
 
 const VALID_STATUSES = new Set([
   'Draft',
@@ -18,6 +19,14 @@ function inferSubsystemFromPath(fullRepoPath) {
   return 'ROOT';
 }
 
+function inferVariantFromPath(fullPath) {
+  const upper = String(fullPath || '').toUpperCase();
+  if (upper.includes('/URDF') || upper.includes('_URDF')) return 'URDF';
+  if (upper.includes('/BALANCE') || upper.includes('_BALANCE')) return 'BALANCE';
+  if (upper.includes('/KEEPER') || upper.includes('_KEEPER') || upper.includes('BOTIS')) return 'KEEPER';
+  return 'BASE-ROBOT';
+}
+
 function isCommercialComponent(fullPath, fileName) {
   const upperPath = fullPath.toUpperCase();
   if (
@@ -28,7 +37,7 @@ function isCommercialComponent(fullPath, fileName) {
   ) {
     return true;
   }
-  return /^(MX-|HN\d|FR\d|MF\d|NUC\d|LOGITECH|JETSON_XAVIER|THRUST_WASHER)/i.test(fileName);
+  return isCommercialWhitelist(fileName, false);
 }
 
 function detectVersionFolder(fullPath) {
@@ -95,7 +104,7 @@ export function parseTrackerJson(parsed, { activeYear = '2026', fallbackData = n
 
       const rawSub = String(comp?.subsystem || '').trim().toUpperCase();
       const assembly = rawSub || inferSubsystemFromPath(fullRepoPath);
-      const variant = /KEEPER|BOTIS/i.test(fullRepoPath) ? 'BASE-ROBOT-KEEPER' : 'BASE-ROBOT';
+      const variant = inferVariantFromPath(fullRepoPath);
       const versionFolder = detectVersionFolder(fullRepoPath);
       const family = fileName.replace(/\.(SLDPRT|SLDASM)$/i, '');
       const isCommercial = isCommercialComponent(fullRepoPath, fileName);
@@ -316,7 +325,7 @@ export function syncDesignsWithGithubTree(existingDesigns, treeEntries, activeYe
       ? entry.path
       : (lastSlash >= 0 ? entry.path.slice(0, lastSlash) : year);
     const assembly = inferSubsystemFromPath(entry.path);
-    const variant = /KEEPER|BOTIS/i.test(entry.path) ? 'BASE-ROBOT-KEEPER' : 'BASE-ROBOT';
+    const variant = inferVariantFromPath(entry.path);
     const versionFolder = detectVersionFolder(entry.path);
     const family = fileName.replace(/\.(SLDPRT|SLDASM)$/i, '');
     const isCommercial = isCommercialComponent(entry.path, fileName);

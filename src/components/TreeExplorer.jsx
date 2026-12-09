@@ -4,11 +4,19 @@ import {
   Sliders, ExternalLink, Download, Loader2
 } from 'lucide-react';
 import { validateNaming } from '../utils/namingValidator';
+import { normalizeVariant } from '../data/seed2026';
 import StatusBadge from './StatusBadge';
+
+const getVariantChipClass = (normVar, isDark) => {
+  if (normVar === 'KEEPER') return isDark ? 'bg-amber-500/15 text-amber-400' : 'bg-amber-100 text-amber-800';
+  if (normVar === 'BALANCE') return isDark ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-100 text-emerald-800';
+  if (normVar === 'URDF') return isDark ? 'bg-purple-500/15 text-purple-400' : 'bg-purple-100 text-purple-800';
+  return isDark ? 'bg-blue-500/15 text-blue-400' : 'bg-blue-100 text-blue-800';
+};
 
 export function TreeNodeView({ node, quickSearch, variantFilter, expanded, selectedNodeId, yearDesigns, onToggle, onSelect, isDark, ui }) {
   const isVisible = useCallback((n) => {
-    const varOk = variantFilter === 'ALL' || n.variant === 'ALL' || n.variant === variantFilter;
+    const varOk = variantFilter === 'ALL' || n.variant === 'ALL' || normalizeVariant(n.variant) === normalizeVariant(variantFilter);
     if (!varOk) return false;
     if (!quickSearch) return true;
     if (n.name.toLowerCase().includes(quickSearch) || n.id.toLowerCase().includes(quickSearch)) return true;
@@ -23,6 +31,7 @@ export function TreeNodeView({ node, quickSearch, variantFilter, expanded, selec
   const designs = yearDesigns.filter(d => d.folderPath === node.id);
   const hasErr = designs.some(d => !validateNaming(d.fileName, d.fileType, d.folderPath, d.isCommercial).valid);
 
+  const nodeVar = normalizeVariant(node.variant);
   return (
     <div>
       <div
@@ -45,7 +54,7 @@ export function TreeNodeView({ node, quickSearch, variantFilter, expanded, selec
           ) : (
             <span className="w-4 inline-block" />
           )}
-          <span className={node.type === 'ASSEMBLY' ? ui.asmText : node.variant === 'BASE-ROBOT-KEEPER' ? ui.keeperText : ui.textSec}>
+          <span className={node.type === 'ASSEMBLY' ? ui.asmText : nodeVar === 'KEEPER' ? ui.keeperText : ui.textSec}>
             {node.type === 'ASSEMBLY' ? <Box size={14} /> : node.type === 'PART' ? <FileCode size={14} /> : <Folder size={14} />}
           </span>
           <span className={`font-mono text-[12px] truncate ${node.type === 'ASSEMBLY' ? `font-semibold ${ui.asmText}` : ''} ${node.type === 'ROOT_FOLDER' ? 'font-bold' : ''}`}>
@@ -60,11 +69,7 @@ export function TreeNodeView({ node, quickSearch, variantFilter, expanded, selec
             <span className={`px-1.5 py-0.5 rounded-[2px] font-mono text-[10px] font-semibold ${isDark ? 'bg-red-500/15 text-red-400' : 'bg-red-100 text-red-800'}`}>ERR</span>
           )}
           {node.subtitle ? (
-            <span className={`px-1.5 py-0.5 rounded-[2px] font-mono text-[10px] font-semibold ${
-              node.variant === 'BASE-ROBOT-KEEPER'
-                ? (isDark ? 'bg-amber-500/15 text-amber-400' : 'bg-amber-100 text-amber-800')
-                : (isDark ? 'bg-blue-500/15 text-blue-400' : 'bg-blue-100 text-blue-800')
-            }`}>
+            <span className={`px-1.5 py-0.5 rounded-[2px] font-mono text-[10px] font-semibold ${getVariantChipClass(nodeVar, isDark)}`}>
               {node.subtitle}
             </span>
           ) : node.type === 'ASSEMBLY' ? (
@@ -124,12 +129,8 @@ export function InspectorPanel({ node, yearDesigns, isArchived, ghConfig, isDark
           <div className="font-mono">{node.assembly}</div>
           <div className={ui.textMuted}>Varian Robot</div>
           <div>
-            <span className={`px-1.5 py-0.5 rounded-[2px] font-mono text-[10px] font-semibold ${
-              node.variant === 'BASE-ROBOT-KEEPER'
-                ? (isDark ? 'bg-amber-500/15 text-amber-400' : 'bg-amber-100 text-amber-800')
-                : (isDark ? 'bg-blue-500/15 text-blue-400' : 'bg-blue-100 text-blue-800')
-            }`}>
-              {node.variant}
+            <span className={`px-1.5 py-0.5 rounded-[2px] font-mono text-[10px] font-semibold ${getVariantChipClass(normalizeVariant(node.variant), isDark)}`}>
+              {normalizeVariant(node.variant)}
             </span>
           </div>
         </div>
@@ -141,7 +142,7 @@ export function InspectorPanel({ node, yearDesigns, isArchived, ghConfig, isDark
                 folderPath: node.id,
                 fileType: defType,
                 family: defFam,
-                variant: node.variant === 'BASE-ROBOT-KEEPER' ? 'BASE-ROBOT-KEEPER' : 'BASE-ROBOT'
+                variant: normalizeVariant(node.variant) !== 'ALL' ? normalizeVariant(node.variant) : 'BASE-ROBOT'
               })}
               className={`px-2.5 py-1 text-[11px] font-semibold rounded-[4px] border ${ui.btnPrimary}`}
             >

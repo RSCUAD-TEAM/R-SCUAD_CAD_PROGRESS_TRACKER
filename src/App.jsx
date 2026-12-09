@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import {
   THEME_KEY, STORAGE_KEY, GH_KEY, PALETTE_KEY, LOCKED_REPO,
-  ASM_PALETTES, buildTreeForYear, getSeedData
+  ASM_PALETTES, VARIANT_OPTIONS, buildTreeForYear, getSeedData
 } from './data/seed2026';
 import {
   validateNaming, computeAutoFix, addFolderNodeImmutable,
@@ -138,7 +138,7 @@ export default function App() {
 
   // Generator State (Tab 3)
   const [gen, setGen] = useState({
-    type: 'SLDPRT', side: '', pos: '', height: '', name: 'RUBBER_DAMPER', dim: '', ver: 'V1'
+    type: 'SLDPRT', side: '', pos: '', height: '', name: 'RUBBER_DAMPER', dim: '', asmVariant: '', ver: 'V1'
   });
   const [newDesignerInput, setNewDesignerInput] = useState('');
   const [newMaterialInput, setNewMaterialInput] = useState('');
@@ -1010,16 +1010,29 @@ export default function App() {
 
   // Generator computed output
   const genOutput = useMemo(() => {
-    const n = (gen.name || 'COMPONENT').toUpperCase().replace(/[^A-Z0-9_-]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
-    const d = (gen.dim || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
+    const cleanToken = (raw) =>
+      String(raw || '')
+        .replace(/\./g, '_')
+        .toUpperCase()
+        .replace(/[^A-Z0-9_-]/g, '_')
+        .replace(/_+/g, '_')
+        .replace(/^_|_$/g, '');
+    const n = cleanToken(gen.name) || 'COMPONENT';
+    const d = cleanToken(gen.dim);
     const parts = [gen.side, gen.pos, gen.height, n].filter(Boolean);
     if (d && gen.type === 'SLDPRT') parts.push(d);
-    if (gen.type === 'SLDASM' && !n.endsWith('ASSEMBLY')) parts.push('ASSEMBLY');
+    if (gen.type === 'SLDASM') {
+      if (!n.endsWith('ASSEMBLY')) parts.push('ASSEMBLY');
+      if (gen.asmVariant) parts.push(gen.asmVariant);
+    }
     const fileName = `${parts.join('_')}.${gen.type}`;
-    const val = validateNaming(fileName, gen.type, `${activeYear}/COMPONENT/${gen.ver}`, false);
+    const folderBase = gen.asmVariant === 'URDF'
+      ? `${activeYear}/URDF`
+      : `${activeYear}/COMPONENT/.../${gen.ver}`;
+    const val = validateNaming(fileName, gen.type, folderBase, false);
     return {
       fileName,
-      path: `R-SCUAD-BASE-DESIGN/${activeYear}/COMPONENT/.../${gen.ver}/${fileName}`,
+      path: `R-SCUAD-BASE-DESIGN/${folderBase}/${fileName}`,
       valid: val.valid
     };
   }, [gen, activeYear]);
@@ -1264,7 +1277,7 @@ export default function App() {
                   />
                 </div>
                 <div className={`w-full sm:w-auto flex overflow-x-auto scrollbar-none rounded-[4px] border ${ui.subtle} ${ui.border}`}>
-                  {['ALL', 'BASE-ROBOT', 'BASE-ROBOT-KEEPER'].map((v, i) => (
+                  {['ALL', ...VARIANT_OPTIONS].map((v, i) => (
                     <button
                       key={v}
                       onClick={() => setVariantFilter(v)}

@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState, useCallback, useEffect } from 'react';
 import { Edit3, Trash2 } from 'lucide-react';
 import { validateNaming } from '../utils/namingValidator';
+import { normalizeVariant } from '../data/seed2026';
 import StatusBadge from './StatusBadge';
 
 export default function LineageGraphView({ yearDesigns, families, selectedFamily, onSelectFamily, variantFilter, isArchived, isDark, ui, onAddVersion, onEdit, onDelete }) {
@@ -10,7 +11,7 @@ export default function LineageGraphView({ yearDesigns, families, selectedFamily
   const filtered = useMemo(() => {
     let list = yearDesigns;
     if (selectedFamily !== 'ALL') list = list.filter(d => d.family === selectedFamily);
-    if (variantFilter !== 'ALL') list = list.filter(d => d.variant === variantFilter);
+    if (variantFilter !== 'ALL') list = list.filter(d => normalizeVariant(d.variant) === normalizeVariant(variantFilter));
     return [...list].sort((a, b) => new Date(a.date) - new Date(b.date));
   }, [yearDesigns, selectedFamily, variantFilter]);
 
@@ -43,7 +44,7 @@ export default function LineageGraphView({ yearDesigns, families, selectedFamily
       if (!pid) return;
       const pCard = inner.querySelector(`[data-lcard-id="${pid}"]`);
       if (!pCard) return;
-      const isK = card.getAttribute('data-variant') === 'BASE-ROBOT-KEEPER';
+      const isK = normalizeVariant(card.getAttribute('data-variant')) === 'KEEPER';
       const pR = pCard.getBoundingClientRect();
       const cR = card.getBoundingClientRect();
       const x1 = pR.right - baseRect.left;
@@ -91,7 +92,7 @@ export default function LineageGraphView({ yearDesigns, families, selectedFamily
             <span className="w-4 h-0.5 inline-block" style={{ backgroundColor: cAccent }} /> BASE-ROBOT
           </span>
           <span className={`inline-flex items-center gap-1.5 ${ui.textSec}`}>
-            <span className="w-4 h-0.5 inline-block" style={{ backgroundColor: cKeeper }} /> BASE-ROBOT-KEEPER
+            <span className="w-4 h-0.5 inline-block" style={{ backgroundColor: cKeeper }} /> KEEPER
           </span>
           {!isArchived && (
             <button
@@ -140,7 +141,7 @@ export default function LineageGraphView({ yearDesigns, families, selectedFamily
                   </div>
                   {nodes.map(d => {
                     const parent = d.parentId ? byId[d.parentId] : null;
-                    const isK = d.variant === 'BASE-ROBOT-KEEPER';
+                    const isK = normalizeVariant(d.variant) === 'KEEPER';
                     const val = validateNaming(d.fileName, d.fileType, d.folderPath, d.isCommercial);
                     return (
                       <div

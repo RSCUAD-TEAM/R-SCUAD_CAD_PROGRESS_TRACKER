@@ -1,7 +1,15 @@
 import React, { useMemo } from 'react';
 import { Download, Loader2 } from 'lucide-react';
 import { validateNaming } from '../utils/namingValidator';
+import { normalizeVariant } from '../data/seed2026';
 import StatusBadge from './StatusBadge';
+
+const getVariantBadgeClass = (normVar, isDark) => {
+  if (normVar === 'KEEPER') return isDark ? 'bg-amber-500/15 text-amber-400' : 'bg-amber-100 text-amber-800';
+  if (normVar === 'BALANCE') return isDark ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-100 text-emerald-800';
+  if (normVar === 'URDF') return isDark ? 'bg-purple-500/15 text-purple-400' : 'bg-purple-100 text-purple-800';
+  return isDark ? 'bg-blue-500/15 text-blue-400' : 'bg-blue-100 text-blue-800';
+};
 
 export default function TrackerTableView({ yearDesigns, variantFilter, fltAssembly, fltType, fltStatus, fltDesigner, quickSearch, isArchived, isDark, ui, onContinue, onEdit, onDelete, onJumpLineage, downloadingKey, onDownloadCad }) {
   const byId = useMemo(() => {
@@ -12,7 +20,7 @@ export default function TrackerTableView({ yearDesigns, variantFilter, fltAssemb
 
   const rows = useMemo(() => {
     return yearDesigns.filter(d => {
-      if (variantFilter !== 'ALL' && d.variant !== variantFilter) return false;
+      if (variantFilter !== 'ALL' && normalizeVariant(d.variant) !== normalizeVariant(variantFilter)) return false;
       if (fltAssembly !== 'ALL' && d.assembly !== fltAssembly) return false;
       if (fltType !== 'ALL' && d.fileType !== fltType) return false;
       if (fltStatus !== 'ALL' && d.status !== fltStatus) return false;
@@ -64,16 +72,17 @@ export default function TrackerTableView({ yearDesigns, variantFilter, fltAssemb
                   </span>
                 </td>
                 <td className="px-2 py-2 whitespace-nowrap">
-                  <span
-                    title={d.variant}
-                    className={`inline-block whitespace-nowrap px-1.5 py-0.5 rounded-[2px] font-mono text-[10px] font-semibold ${
-                      d.variant === 'BASE-ROBOT-KEEPER'
-                        ? (isDark ? 'bg-amber-500/15 text-amber-400' : 'bg-amber-100 text-amber-800')
-                        : (isDark ? 'bg-blue-500/15 text-blue-400' : 'bg-blue-100 text-blue-800')
-                    }`}
-                  >
-                    {d.variant === 'BASE-ROBOT-KEEPER' ? 'KEEPER' : 'BASE-ROBOT'}
-                  </span>
+                  {(() => {
+                    const normVar = normalizeVariant(d.variant);
+                    return (
+                      <span
+                        title={d.variant}
+                        className={`inline-block whitespace-nowrap px-1.5 py-0.5 rounded-[2px] font-mono text-[10px] font-semibold ${getVariantBadgeClass(normVar, isDark)}`}
+                      >
+                        {normVar}
+                      </span>
+                    );
+                  })()}
                 </td>
                 <td className="px-2 py-2 max-w-[110px] truncate whitespace-nowrap" title={d.designer}>{d.designer}</td>
                 <td className="px-2 py-2 font-mono whitespace-nowrap">{d.date}</td>
