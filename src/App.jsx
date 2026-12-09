@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import {
   THEME_KEY, STORAGE_KEY, GH_KEY, PALETTE_KEY, LOCKED_REPO,
-  ASM_PALETTES, VARIANT_OPTIONS, COTS_DESIGNER, buildTreeForYear, getSeedData
+  ASM_PALETTES, VARIANT_OPTIONS, COTS_DESIGNER, DEFAULT_DESIGNER, buildTreeForYear, getSeedData
 } from './data/seed2026';
 import {
   validateNaming, computeAutoFix, addFolderNodeImmutable,
@@ -942,7 +942,7 @@ export default function App() {
       try {
         const imported = parseCsvToDesigns(ev.target.result, {
           activeYear,
-          defaultDesigner: appData.masterData.designers[0] || '',
+          defaultDesigner: DEFAULT_DESIGNER,
           defaultMaterial: appData.masterData.materials[0] || ''
         });
         if (!imported.length) {

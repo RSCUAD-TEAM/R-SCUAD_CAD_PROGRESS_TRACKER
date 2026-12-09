@@ -1,4 +1,4 @@
-import { buildTreeForYear, COTS_DESIGNER } from '../data/seed2026';
+import { buildTreeForYear, COTS_DESIGNER, DEFAULT_DESIGNER } from '../data/seed2026';
 import { isCommercialWhitelist } from './namingValidator';
 
 const VALID_STATUSES = new Set([
@@ -70,6 +70,7 @@ export function parseTrackerJson(parsed, { activeYear = '2026', fallbackData = n
 
     const baseMaster = parsed.masterData || fallbackData?.masterData || { designers: [], materials: [] };
     const designerList = Array.isArray(baseMaster.designers) ? [...baseMaster.designers] : [];
+    if (!designerList.includes(DEFAULT_DESIGNER)) designerList.unshift(DEFAULT_DESIGNER);
     if (!designerList.includes(COTS_DESIGNER)) designerList.push(COTS_DESIGNER);
 
     const normalized = {
@@ -92,7 +93,7 @@ export function parseTrackerJson(parsed, { activeYear = '2026', fallbackData = n
   if (Array.isArray(parsed.components)) {
     const year = String(parsed.year || activeYear || '2026');
     const defaultDate = parsed.updated_at || new Date().toISOString().split('T')[0];
-    const picSet = new Set(fallbackData?.masterData?.designers || []);
+    const picSet = new Set([DEFAULT_DESIGNER, ...(fallbackData?.masterData?.designers || [])]);
     picSet.add(COTS_DESIGNER);
 
     const convertedDesigns = parsed.components.map((comp, idx) => {
@@ -131,7 +132,7 @@ export function parseTrackerJson(parsed, { activeYear = '2026', fallbackData = n
         family,
         fileName,
         parentId: null,
-        designer: rawPic || (isCommercial ? COTS_DESIGNER : 'Tim Mekanik'),
+        designer: rawPic || (isCommercial ? COTS_DESIGNER : DEFAULT_DESIGNER),
         date: defaultDate,
         material: isCommercial ? 'Komponen Komersial' : '',
         status,
@@ -202,7 +203,7 @@ export function serializeTrackerJson(appData, activeYear = '2026') {
       type: isAsm ? 'assembly' : 'part',
       subsystem: d?.assembly || 'ROOT',
       status: d?.status || 'In Progress',
-      pic: d?.designer === 'Tim Mekanik' ? '' : (d?.designer || ''),
+      pic: (d?.designer === DEFAULT_DESIGNER || d?.designer === 'Tim Mekanik') ? '' : (d?.designer || ''),
       notes: d?.notes || ''
     };
   });
@@ -302,7 +303,11 @@ export function syncDesignsWithGithubTree(existingDesigns, treeEntries, activeYe
 
     const isAutoId = /^(comp|gh)-/i.test(String(d?.id || ''));
     const isDefaultStatus = d?.status === 'In Progress' || !d?.status || (d?.isCommercial && d?.status === 'Approved');
-    const isDefaultDesigner = !d?.designer || d.designer === 'Tim Mekanik' || d.designer === COTS_DESIGNER;
+    const isDefaultDesigner =
+      !d?.designer ||
+      d.designer === DEFAULT_DESIGNER ||
+      d.designer === 'Tim Mekanik' ||
+      d.designer === COTS_DESIGNER;
     const isDefaultMeta =
       isDefaultStatus &&
       isDefaultDesigner &&
@@ -361,7 +366,7 @@ export function syncDesignsWithGithubTree(existingDesigns, treeEntries, activeYe
       family,
       fileName,
       parentId: null,
-      designer: isCommercial ? COTS_DESIGNER : 'Tim Mekanik',
+      designer: isCommercial ? COTS_DESIGNER : DEFAULT_DESIGNER,
       date: today,
       material: isCommercial ? 'Komponen Komersial' : '',
       status: isCommercial ? 'Approved' : 'In Progress',

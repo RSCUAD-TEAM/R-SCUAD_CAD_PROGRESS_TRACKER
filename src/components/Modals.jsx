@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { X, Lock, GitBranch, Download, Loader2, Upload } from 'lucide-react';
 import { validateNaming, computeAutoFix } from '../utils/namingValidator';
-import { LOCKED_REPO, VARIANT_OPTIONS, normalizeVariant, COTS_DESIGNER } from '../data/seed2026';
+import { LOCKED_REPO, VARIANT_OPTIONS, normalizeVariant, COTS_DESIGNER, DEFAULT_DESIGNER } from '../data/seed2026';
 
 export function ModalShell({ title, small, onClose, footer, children, ui }) {
   return (
@@ -40,7 +40,7 @@ export function DesignFormModal({ editDesign, preset, activeYear, flatNodes, nod
       family: fam,
       fileName: fam ? `${fam}.${fType}` : '',
       parentId: preset.parentId || '',
-      designer: masterData.designers[0] || '',
+      designer: preset.designer || DEFAULT_DESIGNER,
       date: new Date().toISOString().split('T')[0],
       material: masterData.materials[0] || '',
       status: 'Draft',
@@ -83,6 +83,7 @@ export function DesignFormModal({ editDesign, preset, activeYear, flatNodes, nod
 
   const designerOptions = useMemo(() => {
     const list = Array.isArray(masterData.designers) ? [...masterData.designers] : [];
+    if (!list.includes(DEFAULT_DESIGNER)) list.unshift(DEFAULT_DESIGNER);
     if (!list.includes(COTS_DESIGNER)) list.push(COTS_DESIGNER);
     if (form.designer && !list.includes(form.designer)) list.unshift(form.designer);
     return list;

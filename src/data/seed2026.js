@@ -4,6 +4,7 @@ export const GH_KEY = 'rscuad_plm_gh_cfg_v2';
 export const PALETTE_KEY = 'rscuad_plm_asm_palette_v1';
 
 export const COTS_DESIGNER = 'Pabrikan / COTS';
+export const DEFAULT_DESIGNER = 'Tim Mekanik (Alumni)';
 
 export const VARIANT_OPTIONS = ['BASE-ROBOT', 'KEEPER', 'BALANCE', 'URDF'];
 
@@ -247,7 +248,7 @@ export function getSeedData() {
     treesByYear: { '2026': buildTreeForYear('2026') },
     auditLogs: [],
     masterData: {
-      designers: ['Arvin Mahmud', 'Rafi Pratama', 'Dimas Saputra', 'Nadia Kusuma', 'Bagas Wijaya', COTS_DESIGNER],
+      designers: [DEFAULT_DESIGNER, 'Arvin Mahmud', 'Rafi Pratama', 'Dimas Saputra', 'Nadia Kusuma', 'Bagas Wijaya', COTS_DESIGNER],
       materials: ['Aluminium 6061-T6', 'Aluminium 7075', 'PLA+ (3D Print)', 'PETG-CF (3D Print)', 'Carbon Fiber 2mm', 'TPU 95A (Damper)', 'Komponen Komersial']
     },
     designs: [
