@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import {
   THEME_KEY, STORAGE_KEY, GH_KEY, PALETTE_KEY, LOCKED_REPO,
-  ASM_PALETTES, VARIANT_OPTIONS, buildTreeForYear, getSeedData
+  ASM_PALETTES, VARIANT_OPTIONS, COTS_DESIGNER, buildTreeForYear, getSeedData
 } from './data/seed2026';
 import {
   validateNaming, computeAutoFix, addFolderNodeImmutable,
@@ -993,7 +993,10 @@ export default function App() {
     }));
 
     const dCount = {};
-    yearDesigns.forEach(d => { dCount[d.designer] = (dCount[d.designer] || 0) + 1; });
+    yearDesigns.forEach(d => {
+      if (d.isCommercial || d.designer === COTS_DESIGNER) return;
+      dCount[d.designer] = (dCount[d.designer] || 0) + 1;
+    });
     const designerData = Object.entries(dCount)
       .sort((a, b) => b[1] - a[1])
       .map(([name, count]) => ({ name, count }));

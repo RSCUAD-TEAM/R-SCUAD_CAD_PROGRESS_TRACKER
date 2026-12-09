@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { X, Lock, GitBranch, Download, Loader2, Upload } from 'lucide-react';
 import { validateNaming, computeAutoFix } from '../utils/namingValidator';
-import { LOCKED_REPO, VARIANT_OPTIONS, normalizeVariant } from '../data/seed2026';
+import { LOCKED_REPO, VARIANT_OPTIONS, normalizeVariant, COTS_DESIGNER } from '../data/seed2026';
 
 export function ModalShell({ title, small, onClose, footer, children, ui }) {
   return (
@@ -80,6 +80,13 @@ export function DesignFormModal({ editDesign, preset, activeYear, flatNodes, nod
     const norm = (form.family || '').trim().toUpperCase();
     return yearDesigns.filter(d => d.family === norm && d.id !== form.id);
   }, [yearDesigns, form.family, form.id]);
+
+  const designerOptions = useMemo(() => {
+    const list = Array.isArray(masterData.designers) ? [...masterData.designers] : [];
+    if (!list.includes(COTS_DESIGNER)) list.push(COTS_DESIGNER);
+    if (form.designer && !list.includes(form.designer)) list.unshift(form.designer);
+    return list;
+  }, [masterData.designers, form.designer]);
 
   const handlePickCadFile = (e) => {
     const f = e.target.files?.[0];
@@ -228,7 +235,7 @@ export function DesignFormModal({ editDesign, preset, activeYear, flatNodes, nod
           <div>
             <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Desainer *</label>
             <select value={form.designer} onChange={(e) => setForm({ ...form, designer: e.target.value })} className={`w-full px-2.5 py-1.5 text-[12px] rounded-[4px] border outline-none ${ui.input}`}>
-              {masterData.designers.map(d => <option key={d} value={d}>{d}</option>)}
+              {designerOptions.map(d => <option key={d} value={d}>{d}</option>)}
             </select>
           </div>
           <div>
@@ -246,7 +253,22 @@ export function DesignFormModal({ editDesign, preset, activeYear, flatNodes, nod
           </div>
           <div className="flex flex-col justify-end gap-1.5 pb-1">
             <label className="inline-flex items-center gap-1.5 text-[12px] cursor-pointer">
-              <input type="checkbox" checked={!!form.isCommercial} onChange={(e) => setForm({ ...form, isCommercial: e.target.checked })} />
+              <input
+                type="checkbox"
+                checked={!!form.isCommercial}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setForm(prev => ({
+                    ...prev,
+                    isCommercial: checked,
+                    ...(checked ? {
+                      designer: COTS_DESIGNER,
+                      material: 'Komponen Komersial',
+                      status: !editDesign && prev.status === 'Draft' ? 'Approved' : prev.status
+                    } : {})
+                  }));
+                }}
+              />
               <span>Komponen Komersial (MX-28, HN07-N101)</span>
             </label>
             <div className="flex items-center gap-4 font-mono text-[12px]">

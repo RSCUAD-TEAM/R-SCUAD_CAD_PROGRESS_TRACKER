@@ -1,4 +1,4 @@
-import { buildTreeForYear } from '../data/seed2026';
+import { buildTreeForYear, COTS_DESIGNER } from '../data/seed2026';
 import { isCommercialWhitelist } from './namingValidator';
 
 const VALID_STATUSES = new Set([
@@ -68,12 +68,16 @@ export function parseTrackerJson(parsed, { activeYear = '2026', fallbackData = n
         ? fallbackData.treesByYear
         : { [years[0]]: buildTreeForYear(years[0]) });
 
+    const baseMaster = parsed.masterData || fallbackData?.masterData || { designers: [], materials: [] };
+    const designerList = Array.isArray(baseMaster.designers) ? [...baseMaster.designers] : [];
+    if (!designerList.includes(COTS_DESIGNER)) designerList.push(COTS_DESIGNER);
+
     const normalized = {
       years,
       archivedYears: Array.isArray(parsed.archivedYears) ? parsed.archivedYears : [],
       treesByYear,
       auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [],
-      masterData: parsed.masterData || fallbackData?.masterData || { designers: [], materials: [] },
+      masterData: { ...baseMaster, designers: designerList },
       designs: parsed.designs
     };
 
@@ -89,6 +93,7 @@ export function parseTrackerJson(parsed, { activeYear = '2026', fallbackData = n
     const year = String(parsed.year || activeYear || '2026');
     const defaultDate = parsed.updated_at || new Date().toISOString().split('T')[0];
     const picSet = new Set(fallbackData?.masterData?.designers || []);
+    picSet.add(COTS_DESIGNER);
 
     const convertedDesigns = parsed.components.map((comp, idx) => {
       const cleanRel = String(comp?.path || comp?.name || '').replace(/^\/+|\/+$/g, '');
@@ -109,7 +114,9 @@ export function parseTrackerJson(parsed, { activeYear = '2026', fallbackData = n
       const family = fileName.replace(/\.(SLDPRT|SLDASM)$/i, '');
       const isCommercial = isCommercialComponent(fullRepoPath, fileName);
       const rawStatus = String(comp?.status || '').trim();
-      const status = VALID_STATUSES.has(rawStatus) ? rawStatus : 'In Progress';
+      const status = isCommercial && (!rawStatus || rawStatus === 'In Progress')
+        ? 'Approved'
+        : (VALID_STATUSES.has(rawStatus) ? rawStatus : 'In Progress');
       const rawPic = String(comp?.pic || '').trim();
       if (rawPic) picSet.add(rawPic);
 
@@ -124,7 +131,7 @@ export function parseTrackerJson(parsed, { activeYear = '2026', fallbackData = n
         family,
         fileName,
         parentId: null,
-        designer: rawPic || 'Tim Mekanik',
+        designer: rawPic || (isCommercial ? COTS_DESIGNER : 'Tim Mekanik'),
         date: defaultDate,
         material: isCommercial ? 'Komponen Komersial' : '',
         status,
@@ -294,9 +301,11 @@ export function syncDesignsWithGithubTree(existingDesigns, treeEntries, activeYe
     }
 
     const isAutoId = /^(comp|gh)-/i.test(String(d?.id || ''));
+    const isDefaultStatus = d?.status === 'In Progress' || !d?.status || (d?.isCommercial && d?.status === 'Approved');
+    const isDefaultDesigner = !d?.designer || d.designer === 'Tim Mekanik' || d.designer === COTS_DESIGNER;
     const isDefaultMeta =
-      (d?.status === 'In Progress' || !d?.status) &&
-      (!d?.designer || d.designer === 'Tim Mekanik') &&
+      isDefaultStatus &&
+      isDefaultDesigner &&
       !String(d?.notes || '').trim() &&
       !String(d?.reason || '').trim() &&
       !d?.parentId;
@@ -352,10 +361,10 @@ export function syncDesignsWithGithubTree(existingDesigns, treeEntries, activeYe
       family,
       fileName,
       parentId: null,
-      designer: 'Tim Mekanik',
+      designer: isCommercial ? COTS_DESIGNER : 'Tim Mekanik',
       date: today,
       material: isCommercial ? 'Komponen Komersial' : '',
-      status: 'In Progress',
+      status: isCommercial ? 'Approved' : 'In Progress',
       isCommercial,
       hasStep: stepKeys.has(stemKey),
       hasDxf: dxfKeys.has(stemKey),
