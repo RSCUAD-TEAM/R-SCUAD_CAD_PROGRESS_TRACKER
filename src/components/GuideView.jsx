@@ -74,7 +74,7 @@ export default function GuideView({
           </div>
           <div>
             <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Nama Komponen</label>
-            <input type="text" value={gen.name} onChange={(e) => setGen({ ...gen, name: e.target.value })} className={`w-full px-2 py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`} />
+            <input type="text" value={gen.name} placeholder="COMPONENT" onChange={(e) => setGen({ ...gen, name: e.target.value })} className={`w-full px-2 py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`} />
           </div>
           <div>
             {gen.type === 'SLDASM' ? (

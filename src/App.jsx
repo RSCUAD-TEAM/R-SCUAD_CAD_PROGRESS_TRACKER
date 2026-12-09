@@ -138,7 +138,7 @@ export default function App() {
 
   // Generator State (Tab 3)
   const [gen, setGen] = useState({
-    type: 'SLDPRT', side: '', pos: '', height: '', name: 'RUBBER_DAMPER', dim: '', asmVariant: '', ver: 'V1'
+    type: 'SLDPRT', side: '', pos: '', height: '', name: '', dim: '', asmVariant: '', ver: 'V1'
   });
   const [newDesignerInput, setNewDesignerInput] = useState('');
   const [newMaterialInput, setNewMaterialInput] = useState('');
