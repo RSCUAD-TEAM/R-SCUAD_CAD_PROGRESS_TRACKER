@@ -1,4 +1,4 @@
-import { buildTreeForYear, COTS_DESIGNER, DEFAULT_DESIGNER, normalizeVariant } from '../data/seed2026';
+import { buildTreeForYear, COTS_DESIGNER, DEFAULT_DESIGNER } from '../data/seed2026';
 import { isCommercialWhitelist } from './namingValidator';
 
 const VALID_STATUSES = new Set([
@@ -361,25 +361,6 @@ function buildLiveEntryDesign(entry, year, today, stepKeys, dxfKeys, existingIds
   };
 }
 
-function pickBestCandidate(candidates, missing, getMeta) {
-  if (candidates.length <= 1) return candidates[0];
-  const mVar = normalizeVariant(missing?.variant);
-  const mAsm = String(missing?.assembly || '').toUpperCase();
-  let best = candidates[0];
-  let bestScore = -1;
-  for (const cand of candidates) {
-    const meta = getMeta(cand);
-    let score = 0;
-    if (normalizeVariant(meta.variant) === mVar) score += 2;
-    if (String(meta.assembly || '').toUpperCase() === mAsm) score += 1;
-    if (score > bestScore) {
-      bestScore = score;
-      best = cand;
-    }
-  }
-  return best;
-}
-
 export function syncDesignsWithGithubTree(existingDesigns, treeEntries, activeYear = '2026') {
   const safeDesigns = Array.isArray(existingDesigns) ? existingDesigns : [];
   const year = String(activeYear || '2026');
@@ -456,59 +437,11 @@ export function syncDesignsWithGithubTree(existingDesigns, treeEntries, activeYe
     missingDesigns.push(d);
   });
 
-  // Pass 2: Match missing-path entries to live repo files sharing exact fileName
-  const liveByFileName = new Map();
-  liveByPath.forEach((design, pathKey) => {
-    const fnKey = String(design?.fileName || '').trim().toUpperCase();
-    if (!fnKey) return;
-    if (!liveByFileName.has(fnKey)) liveByFileName.set(fnKey, []);
-    liveByFileName.get(fnKey).push(pathKey);
-  });
-
-  const unmatchedEntriesByFileName = new Map();
-  cadEntries.forEach((entry) => {
-    const pathKey = entry.path.toUpperCase();
-    if (liveByPath.has(pathKey)) return;
-    const fnKey = (entry.path.split('/').pop() || '').trim().toUpperCase();
-    if (!fnKey) return;
-    if (!unmatchedEntriesByFileName.has(fnKey)) unmatchedEntriesByFileName.set(fnKey, []);
-    unmatchedEntriesByFileName.get(fnKey).push(entry);
-  });
-
+  // Pass 2: Strict exact-path mode — keep custom-meta items missing from repo (for Belum di GitHub)
   const existingIds = new Set(safeDesigns.map(d => d?.id).filter(Boolean));
   const keptMissingDesigns = [];
 
   missingDesigns.forEach((m) => {
-    const fnKey = String(m?.fileName || '').trim().toUpperCase();
-    const liveCandidates = fnKey ? (liveByFileName.get(fnKey) || []) : [];
-
-    if (liveCandidates.length > 0) {
-      const targetKey = pickBestCandidate(liveCandidates, m, (pk) => liveByPath.get(pk) || {});
-      liveByPath.set(targetKey, mergeMetadataIntoLive(liveByPath.get(targetKey), m));
-      removed += 1;
-      merged += 1;
-      return;
-    }
-
-    const unmatchedCandidates = fnKey ? (unmatchedEntriesByFileName.get(fnKey) || []) : [];
-    if (unmatchedCandidates.length > 0) {
-      const targetEntry = pickBestCandidate(unmatchedCandidates, m, (e) => ({
-        variant: inferVariantFromPath(e.path),
-        assembly: inferSubsystemFromPath(e.path)
-      }));
-      const idxToRemove = unmatchedCandidates.indexOf(targetEntry);
-      if (idxToRemove >= 0) unmatchedCandidates.splice(idxToRemove, 1);
-
-      const liveDesign = buildLiveEntryDesign(targetEntry, year, today, stepKeys, dxfKeys, existingIds);
-      const relocated = mergeMetadataIntoLive(liveDesign, m);
-      const targetKey = targetEntry.path.toUpperCase();
-      liveByPath.set(targetKey, relocated);
-      if (!liveByFileName.has(fnKey)) liveByFileName.set(fnKey, []);
-      liveByFileName.get(fnKey).push(targetKey);
-      merged += 1;
-      return;
-    }
-
     const isAutoId = /^(comp|gh)-/i.test(String(m?.id || ''));
     const isDefaultMeta =
       isDefaultStatusVal(m) &&

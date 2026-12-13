@@ -7,7 +7,7 @@ import {
 import {
   THEME_KEY, STORAGE_KEY, GH_KEY, PALETTE_KEY, LOCKED_REPO,
   ASM_PALETTES, VARIANT_OPTIONS, COTS_DESIGNER, DEFAULT_DESIGNER,
-  normalizeVariant, buildTreeForYear, getSeedData
+  buildTreeForYear, getSeedData
 } from './data/seed2026';
 import {
   validateNaming, computeAutoFix, addFolderNodeImmutable,
@@ -388,12 +388,41 @@ export default function App() {
       });
     }
 
+    const recRepoPath = resolveDesignRepoPath(rec, null).targetPath.toUpperCase();
+    const recKey = `${String(rec.year || activeYear)}|${recRepoPath}`;
+    const hasDuplicateTarget = (latestAppDataRef.current?.designs || []).some(x => {
+      if (x.id === rec.id) return false;
+      const xKey = `${String(x.year || activeYear)}|${resolveDesignRepoPath(x, null).targetPath.toUpperCase()}`;
+      return xKey === recKey;
+    });
+
     setAppData(prev => {
-      const exists = prev.designs.some(x => x.id === rec.id);
+      const dupes = prev.designs.filter(x => {
+        if (x.id === rec.id) return false;
+        const xKey = `${String(x.year || activeYear)}|${resolveDesignRepoPath(x, null).targetPath.toUpperCase()}`;
+        return xKey === recKey;
+      });
+      const dupeIds = new Set(dupes.map(d => d.id));
+      const mergedRec = dupes.reduce((acc, other) => ({
+        ...acc,
+        hasStep: Boolean(acc.hasStep || other.hasStep),
+        hasDxf: Boolean(acc.hasDxf || other.hasDxf),
+        isCommercial: Boolean(acc.isCommercial || other.isCommercial),
+        parentId: acc.parentId || other.parentId || null,
+        reason: acc.reason || other.reason || '',
+        notes: acc.notes || other.notes || ''
+      }), rec);
+
+      const exists = prev.designs.some(x => x.id === mergedRec.id);
+      const baseList = prev.designs
+        .filter(x => !dupeIds.has(x.id))
+        .map(x => (dupeIds.has(x.parentId) ? { ...x, parentId: mergedRec.id } : x));
       const designs = exists
-        ? prev.designs.map(x => (x.id === rec.id ? rec : x))
-        : [...prev.designs, rec];
-      return { ...prev, designs };
+        ? baseList.map(x => (x.id === mergedRec.id ? mergedRec : x))
+        : [...baseList, mergedRec];
+      const next = { ...prev, designs };
+      latestAppDataRef.current = next;
+      return next;
     });
     setSelectedLineageFamily(rec.family);
     setSelectedNodeId(rec.folderPath);
@@ -401,7 +430,9 @@ export default function App() {
     pushToast(
       uploads.length > 0
         ? `${rec.fileName} disimpan & ${uploads.length} file di-upload ke GitHub.`
-        : `${rec.fileName} berhasil disimpan.`,
+        : hasDuplicateTarget
+          ? `${rec.fileName} disimpan & otomatis digabung dengan item repo pada lokasi yang sama.`
+          : `${rec.fileName} berhasil disimpan.`,
       'success'
     );
   };
@@ -976,52 +1007,15 @@ export default function App() {
           return `${String(item.year || activeYear)}|${fullPath.toUpperCase()}`;
         };
 
-        const findMatchingDesignIndex = (designsList, item) => {
-          const exactKey = canonicalKey(item);
-          const exactIdx = designsList.findIndex(d => canonicalKey(d) === exactKey);
-          if (exactIdx !== -1) return exactIdx;
-
-          const itemYear = String(item.year || activeYear);
-          const itemFile = String(item.fileName || '').trim().toUpperCase();
-          if (!itemFile) return -1;
-
-          const nameMatches = [];
-          designsList.forEach((d, idx) => {
-            if (String(d.year || activeYear) === itemYear && String(d.fileName || '').trim().toUpperCase() === itemFile) {
-              nameMatches.push(idx);
-            }
-          });
-          if (nameMatches.length === 0) return -1;
-          if (nameMatches.length === 1) return nameMatches[0];
-
-          const itemVar = normalizeVariant(item.variant);
-          const itemVer = String(item.versionFolder || '').toUpperCase();
-          const itemAsm = String(item.assembly || '').toUpperCase();
-          let bestIdx = nameMatches[0];
-          let bestScore = -1;
-          nameMatches.forEach((idx) => {
-            const d = designsList[idx];
-            let score = 0;
-            if (normalizeVariant(d.variant) === itemVar) score += 4;
-            if (String(d.assembly || '').toUpperCase() === itemAsm) score += 2;
-            if (String(d.versionFolder || '').toUpperCase() === itemVer) score += 1;
-            if (score > bestScore) {
-              bestScore = score;
-              bestIdx = idx;
-            }
-          });
-          return bestIdx;
-        };
-
         const currentDesigns = latestAppDataRef.current?.designs || [];
-        const simulated = [...currentDesigns];
+        const existingKeys = new Set(currentDesigns.map(canonicalKey));
         let updatedCount = 0;
         let addedCount = 0;
         imported.forEach(item => {
-          const idx = findMatchingDesignIndex(simulated, item);
-          if (idx !== -1) updatedCount += 1;
+          const key = canonicalKey(item);
+          if (existingKeys.has(key)) updatedCount += 1;
           else {
-            simulated.push(item);
+            existingKeys.add(key);
             addedCount += 1;
           }
         });
@@ -1030,6 +1024,10 @@ export default function App() {
           const designers = new Set(prev.masterData.designers);
           const materials = new Set(prev.masterData.materials);
           const nextDesigns = [...prev.designs];
+          const existingMap = new Map();
+          nextDesigns.forEach((d, idx) => {
+            existingMap.set(canonicalKey(d), idx);
+          });
           const nextYears = new Set(prev.years || ['2026']);
           const nextTrees = { ...(prev.treesByYear || {}) };
 
@@ -1041,8 +1039,9 @@ export default function App() {
               if (!nextTrees[item.year]) nextTrees[item.year] = buildTreeForYear(item.year);
             }
 
-            const idx = findMatchingDesignIndex(nextDesigns, item);
-            if (idx !== -1) {
+            const key = canonicalKey(item);
+            if (existingMap.has(key)) {
+              const idx = existingMap.get(key);
               const existing = nextDesigns[idx];
               nextDesigns[idx] = {
                 ...existing,
@@ -1060,6 +1059,7 @@ export default function App() {
                 notes: item.notes || existing.notes || ''
               };
             } else {
+              existingMap.set(key, nextDesigns.length);
               nextDesigns.push(item);
             }
           });
