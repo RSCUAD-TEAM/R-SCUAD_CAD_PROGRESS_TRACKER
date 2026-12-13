@@ -11,7 +11,17 @@ const getVariantBadgeClass = (normVar, isDark) => {
   return isDark ? 'bg-blue-500/15 text-blue-400' : 'bg-blue-100 text-blue-800';
 };
 
-export default function TrackerTableView({ yearDesigns, variantFilter, fltAssembly, fltType, fltStatus, fltDesigner, quickSearch, isArchived, isDark, ui, onContinue, onEdit, onDelete, onJumpLineage, downloadingKey, onDownloadCad }) {
+const isMissingFromGithub = (d, ghLivePaths) => {
+  if (!ghLivePaths) return false;
+  const rawFolder = String(d.folderPath || '').replace(/^\/+|\/+$/g, '');
+  const fileName = String(d.fileName || '').trim();
+  const fullPath = /\.(SLDASM|SLDPRT)$/i.test(rawFolder)
+    ? rawFolder
+    : (rawFolder ? `${rawFolder}/${fileName}` : fileName);
+  return !ghLivePaths.has(fullPath.toUpperCase());
+};
+
+export default function TrackerTableView({ yearDesigns, variantFilter, fltAssembly, fltType, fltStatus, fltDesigner, fltMissingGithub, ghLivePaths, quickSearch, isArchived, isDark, ui, onContinue, onEdit, onDelete, onJumpLineage, downloadingKey, onDownloadCad }) {
   const byId = useMemo(() => {
     const m = {};
     yearDesigns.forEach(d => { m[d.id] = d; });
@@ -25,10 +35,11 @@ export default function TrackerTableView({ yearDesigns, variantFilter, fltAssemb
       if (fltType !== 'ALL' && d.fileType !== fltType) return false;
       if (fltStatus !== 'ALL' && d.status !== fltStatus) return false;
       if (fltDesigner !== 'ALL' && d.designer !== fltDesigner) return false;
+      if (fltMissingGithub && ghLivePaths && !isMissingFromGithub(d, ghLivePaths)) return false;
       if (quickSearch && !`${d.fileName} ${d.folderPath} ${d.family} ${d.designer} ${d.reason || ''} ${d.notes || ''}`.toLowerCase().includes(quickSearch)) return false;
       return true;
     }).sort((a, b) => new Date(b.date) - new Date(a.date));
-  }, [yearDesigns, variantFilter, fltAssembly, fltType, fltStatus, fltDesigner, quickSearch]);
+  }, [yearDesigns, variantFilter, fltAssembly, fltType, fltStatus, fltDesigner, fltMissingGithub, ghLivePaths, quickSearch]);
 
   if (!rows.length) {
     return <div className={`p-8 text-center ${ui.textMuted}`}>Tidak ada data desain yang cocok dengan filter saat ini.</div>;
@@ -60,6 +71,16 @@ export default function TrackerTableView({ yearDesigns, variantFilter, fltAssemb
                 <td className="px-2 py-2 max-w-[200px]">
                   <div className="font-mono font-semibold truncate" title={d.fileName}>{d.fileName}</div>
                   <div className={`font-mono text-[10px] truncate ${ui.textMuted}`} title={d.folderPath}>{d.folderPath}</div>
+                  {isMissingFromGithub(d, ghLivePaths) && (
+                    <span
+                      title="File CAD fisik belum ditemukan pada path ini di repo GitHub R-SCUAD-BASE-DESIGN"
+                      className={`inline-block mt-0.5 px-1.5 py-0.5 rounded-[2px] font-mono text-[9.5px] font-semibold ${
+                        isDark ? 'bg-amber-500/15 text-amber-400' : 'bg-amber-100 text-amber-800'
+                      }`}
+                    >
+                      BELUM DI GITHUB
+                    </span>
+                  )}
                 </td>
                 <td className="px-2 py-2 font-mono whitespace-nowrap">{d.versionFolder}/</td>
                 <td className={`px-2 py-2 font-mono whitespace-nowrap ${ui.textSec}`}>{p ? `${p.versionFolder}/ (${p.designer})` : '—'}</td>

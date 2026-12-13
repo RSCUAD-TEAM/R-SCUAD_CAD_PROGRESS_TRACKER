@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspens
 import {
   Plus, Search, Sun, Moon, Folder,
   Lock, Unlock, Undo2, GitBranch, Table as TableIcon, BarChart3,
-  BookOpen, Layers, LogOut, FileSpreadsheet, Loader2, RefreshCw
+  BookOpen, Layers, LogOut, FileSpreadsheet, Loader2, RefreshCw, CloudOff
 } from 'lucide-react';
 import {
   THEME_KEY, STORAGE_KEY, GH_KEY, PALETTE_KEY, LOCKED_REPO,
@@ -79,6 +79,7 @@ export default function App() {
     return { ...LOCKED_REPO, token: '' };
   });
   const [ghSyncStatus, setGhSyncStatus] = useState('idle');
+  const [ghLivePaths, setGhLivePaths] = useState(null);
   const [syncingTree, setSyncingTree] = useState(false);
   const [downloadingKey, setDownloadingKey] = useState(null);
   const [exportingExcel, setExportingExcel] = useState(false);
@@ -124,6 +125,7 @@ export default function App() {
   const [fltType, setFltType] = useState('ALL');
   const [fltStatus, setFltStatus] = useState('ALL');
   const [fltDesigner, setFltDesigner] = useState('ALL');
+  const [fltMissingGithub, setFltMissingGithub] = useState(false);
 
   // Modals State
   const [designModal, setDesignModal] = useState({ open: false, editId: null, preset: {} });
@@ -376,6 +378,16 @@ export default function App() {
       }
     }
 
+    if (pendingFiles?.cadFile) {
+      const { targetPath } = resolveDesignRepoPath(rec, null);
+      setGhLivePaths(prev => {
+        if (!prev) return prev;
+        const next = new Set(prev);
+        next.add(targetPath.toUpperCase());
+        return next;
+      });
+    }
+
     setAppData(prev => {
       const exists = prev.designs.some(x => x.id === rec.id);
       const designs = exists
@@ -574,6 +586,7 @@ export default function App() {
         const baseName = t.path.split('/').pop() || '';
         return !baseName.startsWith('~$') && !baseName.startsWith('.') && /\.(SLDPRT|SLDASM)$/i.test(baseName);
       });
+      setGhLivePaths(new Set(cadFiles.map(f => f.path.toUpperCase())));
       const builtTree = buildTreeFromGithubEntries(data.tree || [], activeYear);
       const previewSync = syncDesignsWithGithubTree(latestAppDataRef.current?.designs || [], data.tree || [], activeYear);
       const { stats } = previewSync;
@@ -1080,6 +1093,18 @@ export default function App() {
   // ===========================================================================
   // 7. COMPUTED DASHBOARD METRICS & CHART DATA
   // ===========================================================================
+  const missingGithubCount = useMemo(() => {
+    if (!ghLivePaths) return 0;
+    return yearDesigns.filter(d => {
+      const rawFolder = String(d.folderPath || '').replace(/^\/+|\/+$/g, '');
+      const fileName = String(d.fileName || '').trim();
+      const fullPath = /\.(SLDASM|SLDPRT)$/i.test(rawFolder)
+        ? rawFolder
+        : (rawFolder ? `${rawFolder}/${fileName}` : fileName);
+      return !ghLivePaths.has(fullPath.toUpperCase());
+    }).length;
+  }, [yearDesigns, ghLivePaths]);
+
   const dashboardMetrics = useMemo(() => {
     const total = yearDesigns.length;
     const approved = yearDesigns.filter(d => d.status === 'Approved' || d.status === 'Manufaktur').length;
@@ -1517,15 +1542,37 @@ export default function App() {
                       ))}
                     </select>
                   </div>
-                  <button
-                    onClick={handleExportExcel}
-                    disabled={exportingExcel}
-                    className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold rounded-[4px] border disabled:opacity-55 ${ui.btnPrimary}`}
-                    title="Ekspor 3 sheet rapi (.xlsx) untuk Excel & Google Sheets"
-                  >
-                    {exportingExcel ? <Loader2 size={13} className="animate-spin" /> : <FileSpreadsheet size={13} />}
-                    <span>{exportingExcel ? 'Mengekspor...' : 'Ekspor Excel (.xlsx)'}</span>
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!ghLivePaths && !syncingTree) {
+                          ghScanRepo({ silent: false });
+                        }
+                        setFltMissingGithub(prev => !prev);
+                      }}
+                      className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold rounded-[4px] border transition ${
+                        fltMissingGithub
+                          ? (isDark ? 'bg-amber-500/20 border-amber-500 text-amber-300' : 'bg-amber-100 border-amber-600 text-amber-900')
+                          : ui.btn
+                      }`}
+                      title="Filter hanya item yang file CAD fisiknya belum ada di repo GitHub R-SCUAD-BASE-DESIGN"
+                    >
+                      <CloudOff size={13} />
+                      <span>
+                        Belum di GitHub{ghLivePaths ? ` (${missingGithubCount})` : ''}
+                      </span>
+                    </button>
+                    <button
+                      onClick={handleExportExcel}
+                      disabled={exportingExcel}
+                      className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold rounded-[4px] border disabled:opacity-55 ${ui.btnPrimary}`}
+                      title="Ekspor 3 sheet rapi (.xlsx) untuk Excel & Google Sheets"
+                    >
+                      {exportingExcel ? <Loader2 size={13} className="animate-spin" /> : <FileSpreadsheet size={13} />}
+                      <span>{exportingExcel ? 'Mengekspor...' : 'Ekspor Excel (.xlsx)'}</span>
+                    </button>
+                  </div>
                 </div>
 
                 <TrackerTableView
@@ -1535,6 +1582,8 @@ export default function App() {
                   fltType={fltType}
                   fltStatus={fltStatus}
                   fltDesigner={fltDesigner}
+                  fltMissingGithub={fltMissingGithub}
+                  ghLivePaths={ghLivePaths}
                   quickSearch={quickSearch.trim().toLowerCase()}
                   isArchived={isReadOnly}
                   isDark={isDark}
@@ -1585,6 +1634,7 @@ export default function App() {
                 setFltType('ALL');
                 setFltStatus('ALL');
                 setVariantFilter('ALL');
+                setFltMissingGithub(false);
                 setQuickSearch('');
                 setActiveMainTab('tracker');
                 setActiveSubTab('table');
