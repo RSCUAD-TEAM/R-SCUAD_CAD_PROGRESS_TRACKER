@@ -79,6 +79,7 @@ export default function App() {
     return { ...LOCKED_REPO, token: '' };
   });
   const [ghSyncStatus, setGhSyncStatus] = useState('idle');
+  const [hasUnpushedChanges, setHasUnpushedChanges] = useState(false);
   const [ghLivePaths, setGhLivePaths] = useState(null);
   const [syncingTree, setSyncingTree] = useState(false);
   const [downloadingKey, setDownloadingKey] = useState(null);
@@ -204,6 +205,16 @@ export default function App() {
     fltAssembly, fltType, fltStatus, fltDesigner, fltMissingGithub
   ]);
 
+  useEffect(() => {
+    if (!hasUnpushedChanges || isViewerMode) return undefined;
+    const handleBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [hasUnpushedChanges, isViewerMode]);
+
   // Toast helper
   const pushToast = useCallback((msg, type = 'info', withUndo = false) => {
     const id = Date.now() + Math.random();
@@ -312,6 +323,7 @@ export default function App() {
       );
       return { ...prev, archivedYears: next };
     });
+    setHasUnpushedChanges(true);
   };
 
   const createNewYear = () => {
@@ -323,6 +335,7 @@ export default function App() {
       years: [...prev.years, y].sort(),
       treesByYear: { ...prev.treesByYear, [y]: buildTreeForYear(y) }
     }));
+    setHasUnpushedChanges(true);
     setNewYearModalOpen(false);
     setActiveYear(y);
     setExpanded({ [y]: true, [`${y}/COMPONENT`]: true });
@@ -462,6 +475,7 @@ export default function App() {
       latestAppDataRef.current = next;
       return next;
     });
+    setHasUnpushedChanges(true);
     setSelectedLineageFamily(rec.family);
     setSelectedNodeId(rec.folderPath);
     setDesignModal({ open: false, editId: null, preset: {} });
@@ -489,6 +503,7 @@ export default function App() {
             .filter(x => x.id !== id)
             .map(x => (x.parentId === id ? { ...x, parentId: null } : x))
         }));
+        setHasUnpushedChanges(true);
         pushToast('Item desain dihapus.', 'info');
       }
     });
@@ -548,6 +563,7 @@ export default function App() {
     });
 
     setAutoFixModal({ open: false, designId: null, newFileName: '', logAudit: true });
+    setHasUnpushedChanges(true);
     pushToast(`${fix.oldFileName} diperbaiki menjadi ${finalName}.`, 'success', true);
   };
 
@@ -591,6 +607,7 @@ export default function App() {
     });
 
     setBatchFixModal({ open: false, logAudit: true });
+    setHasUnpushedChanges(true);
     pushToast(`${violations.length} pelanggaran penamaan berhasil diperbaiki otomatis.`, 'success', true);
   };
 
@@ -605,6 +622,7 @@ export default function App() {
         auditLogs: snap.auditLogs
       }));
       setLastUndoSnapshot(null);
+      setHasUnpushedChanges(true);
       pushToast('Perbaikan otomatis berhasil dibatalkan (Undo).', 'info');
     } catch { }
   };
@@ -742,6 +760,7 @@ export default function App() {
       latestAppDataRef.current = result.appData;
       setAppData(result.appData);
       setGhSyncStatus('synced');
+      setHasUnpushedChanges(false);
       if (result.sourceFormat === 'components') {
         addGhLog(`${silent ? 'Auto-Pull' : 'Pull'} sukses: ${result.count} komponen CAD dimuat & dikonversi dari format components.`, 'ok');
         pushToast(
@@ -808,6 +827,7 @@ export default function App() {
     setAuthSession(null);
     setIsAuthenticated(false);
     setGhSyncStatus('idle');
+    setHasUnpushedChanges(false);
     setGithubModalOpen(false);
   };
 
@@ -843,6 +863,7 @@ export default function App() {
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       setGhSyncStatus('synced');
+      setHasUnpushedChanges(false);
       addGhLog(`Push sukses ke ${cleanPath}.`, 'ok');
       pushToast('Data berhasil di-Push ke GitHub.', 'success');
     } catch (err) {
@@ -971,6 +992,7 @@ export default function App() {
         const result = parseTrackerJson(p, { activeYear, fallbackData: appData });
         setAppData(result.appData);
         setActiveYear(result.appData.years[0]);
+        setHasUnpushedChanges(true);
         pushToast(
           result.sourceFormat === 'components'
             ? `${result.count} komponen CAD berhasil diimpor & dikonversi.`
@@ -1116,6 +1138,7 @@ export default function App() {
           return next;
         });
         addGhLog(`Impor CSV: ${updatedCount} item diperbarui, ${addedCount} item baru (belum di-Push ke GitHub).`, 'info');
+        setHasUnpushedChanges(true);
         pushToast(
           `Impor CSV selesai (${updatedCount} diperbarui, ${addedCount} baru). Klik "3. Push ke GitHub" agar tersimpan permanen.`,
           'success'
@@ -1334,19 +1357,26 @@ export default function App() {
             <button
               onClick={() => setGithubModalOpen(true)}
               title={
-                ghSyncStatus === 'synced' ? 'Tersinkron dengan GitHub'
-                  : ghSyncStatus === 'syncing' ? 'Sedang menyinkronkan dengan GitHub...'
-                    : ghSyncStatus === 'error' ? 'Gagal sinkronisasi GitHub'
-                      : ghSyncStatus === 'offline' ? 'Lokal (file JSON belum ada di repo / offline)'
-                        : 'Konfigurasi GitHub Sync'
+                hasUnpushedChanges && !isViewerMode ? 'Ada perubahan lokal yang belum di-Push ke GitHub!'
+                  : ghSyncStatus === 'synced' ? 'Tersinkron dengan GitHub'
+                    : ghSyncStatus === 'syncing' ? 'Sedang menyinkronkan dengan GitHub...'
+                      : ghSyncStatus === 'error' ? 'Gagal sinkronisasi GitHub'
+                        : ghSyncStatus === 'offline' ? 'Lokal (file JSON belum ada di repo / offline)'
+                          : 'Konfigurasi GitHub Sync'
               }
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold rounded-[4px] border transition ${ui.btn}`}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold rounded-[4px] border transition ${
+                hasUnpushedChanges && !isViewerMode
+                  ? (isDark ? 'bg-amber-500/15 border-amber-500 text-amber-200 hover:bg-amber-500/25' : 'bg-amber-50 border-amber-500 text-amber-900 hover:bg-amber-100')
+                  : ui.btn
+              }`}
             >
-              <span className={`w-2 h-2 rounded-full shrink-0 ${ghSyncStatus === 'synced' ? 'bg-green-500'
-                : ghSyncStatus === 'syncing' ? 'bg-blue-500 animate-pulse'
-                  : ghSyncStatus === 'error' ? 'bg-red-500'
-                    : ghSyncStatus === 'offline' ? 'bg-amber-500'
-                      : 'bg-zinc-400'
+              <span className={`w-2 h-2 rounded-full shrink-0 ${
+                hasUnpushedChanges && !isViewerMode ? 'bg-amber-500 animate-pulse'
+                  : ghSyncStatus === 'synced' ? 'bg-green-500'
+                    : ghSyncStatus === 'syncing' ? 'bg-blue-500 animate-pulse'
+                      : ghSyncStatus === 'error' ? 'bg-red-500'
+                        : ghSyncStatus === 'offline' ? 'bg-amber-500'
+                          : 'bg-zinc-400'
                 }`} />
               <Github size={14} />
               <span className="max-w-[160px] truncate">
@@ -1357,6 +1387,13 @@ export default function App() {
                     return t.owner && t.repo ? `${t.owner}/${t.repo}` : 'GitHub Sync';
                   })()}
               </span>
+              {hasUnpushedChanges && !isViewerMode && (
+                <span className={`px-1.5 py-0.5 rounded-[2px] font-mono text-[10px] font-bold shrink-0 ${
+                  isDark ? 'bg-amber-500/25 text-amber-300' : 'bg-amber-200 text-amber-900'
+                }`}>
+                  Belum di-Push
+                </span>
+              )}
             </button>
             <button
               onClick={() => setTheme(isDark ? 'light' : 'dark')}
@@ -1377,6 +1414,26 @@ export default function App() {
           </div>
         </div>
       </header>
+
+      {/* Unpushed Changes Reminder Banner */}
+      {hasUnpushedChanges && !isViewerMode && (
+        <div className={`border-b px-4 py-1.5 text-[12px] ${isDark ? 'bg-amber-500/15 border-amber-500/60 text-amber-200' : 'bg-amber-50 border-amber-400 text-amber-900'}`}>
+          <div className="max-w-[1520px] mx-auto flex items-center justify-between gap-3 flex-wrap">
+            <span>
+              <strong>Perubahan belum di-Push ke GitHub:</strong> Editan lokal akan tertimpa Auto-Pull jika halaman di-refresh sebelum Push.
+            </span>
+            <button
+              type="button"
+              onClick={ghPushData}
+              disabled={ghSyncStatus === 'syncing'}
+              className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-[4px] border disabled:opacity-55 ${ui.btnPrimary}`}
+            >
+              {ghSyncStatus === 'syncing' ? <Loader2 size={12} className="animate-spin" /> : <Github size={12} />}
+              <span>{ghSyncStatus === 'syncing' ? 'Menyimpan ke GitHub...' : 'Push ke GitHub Sekarang'}</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Viewer Mode Read-Only Banner */}
       {isViewerMode && (
