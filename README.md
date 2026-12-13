@@ -67,27 +67,31 @@ Menghasilkan file `R-SCUAD_CAD_Tracker_<tahun>_<YYYY-MM-DD>.xlsx` yang rapi, sia
 ## Struktur Folder
 
 ```text
-├── .github/workflows/deploy.yml     # Workflow GitHub Actions untuk GitHub Pages
-├── public/rscuad-logo.jpg           # Favicon & aset publik
+├── .github/workflows/deploy.yml            # Workflow GitHub Actions untuk GitHub Pages
+├── public/
+│   ├── rscuad-logo.jpg                     # Favicon & aset publik
+│   └── template_impor_cad_rscuad.csv       # Template CSV siap pakai untuk impor massal CAD
 ├── src/
-│   ├── assets/rscuad-logo.jpg       # Avatar logo R-SCUAD
+│   ├── assets/rscuad-logo.jpg              # Avatar logo R-SCUAD
 │   ├── components/
-│   │   ├── DashboardView.jsx        # KPI, grafik Recharts, audit & log
-│   │   ├── GuideView.jsx            # Generator nama file, panduan, Excel/CSV/JSON
-│   │   ├── LineageGraph.jsx         # Diagram alur versi (tali SVG)
-│   │   ├── Modals.jsx               # Form desain (+upload CAD), GitHub Sync, Auto-Fix
-│   │   ├── PrivateRepoLoginGate.jsx # Gerbang login PAT repo private
-│   │   ├── StatusBadge.jsx          # Badge status desain
-│   │   ├── TrackerTable.jsx         # Tabel tracker & filter
-│   │   └── TreeExplorer.jsx         # Tree folder & Inspector Properti CAD
-│   ├── data/seed2026.js             # LOCKED_REPO, palet warna, tree & seed data
+│   │   ├── DashboardView.jsx               # KPI, grafik Recharts, audit & log
+│   │   ├── GuideView.jsx                   # Generator nama file, panduan aturan/status, Excel/CSV/JSON
+│   │   ├── LineageGraph.jsx                # Diagram alur versi (tali SVG)
+│   │   ├── Modals.jsx                      # Form desain (+upload CAD), GitHub Sync, Auto-Fix
+│   │   ├── PrivateRepoLoginGate.jsx        # Gerbang login PAT repo private
+│   │   ├── StatusBadge.jsx                 # Badge status desain (Draft, In Progress, Review, Revisi, Approved, Manufaktur)
+│   │   ├── TrackerTable.jsx                # Tabel tracker, filter varian/status & kolom Aksi sticky
+│   │   └── TreeExplorer.jsx                # Tree folder & Inspector Properti CAD
+│   ├── data/seed2026.js                    # LOCKED_REPO, VARIANT_OPTIONS, COTS/default desainer, tree & seed data
 │   ├── utils/
-│   │   ├── csvHelper.js             # Ekspor & impor CSV (Excel / Google Sheets)
-│   │   ├── excelExport.js           # Ekspor Excel (.xlsx) 3 sheet dengan ExcelJS
-│   │   └── namingValidator.js       # Validasi penamaan, Auto-Fix & konversi Base64
-│   ├── App.jsx                      # Komponen utama, state, dan integrasi GitHub API
-│   ├── index.css                    # Konfigurasi Tailwind v4 & tema font
-│   └── main.jsx                     # Entry point React
+│   │   ├── csvHelper.js                    # Ekspor & impor CSV (Excel / Google Sheets)
+│   │   ├── excelExport.js                  # Ekspor Excel (.xlsx) 3 sheet dengan ExcelJS
+│   │   ├── namingValidator.js              # Validasi penamaan global, whitelist COTS/URDF, Auto-Fix & Base64
+│   │   └── trackerJsonAdapter.js           # Adapter JSON dua arah (components ↔ PLM) & auto-sync tree GitHub
+│   ├── App.jsx                             # Komponen utama, state, dan integrasi GitHub API
+│   ├── index.css                           # Konfigurasi Tailwind v4 & tema font
+│   └── main.jsx                            # Entry point React
+├── .oxlintrc.json
 ├── index.html
 ├── package.json
 └── vite.config.js
