@@ -10,6 +10,48 @@ const VALID_STATUSES = new Set([
   'Manufaktur'
 ]);
 
+const LEGACY_SEED_IDS = new Set([
+  'd-01', 'd-02', 'd-03', 'd-04', 'd-05', 'd-06',
+  'd-07', 'd-08', 'd-09', 'd-10', 'd-11', 'd-12'
+]);
+
+const LEGACY_SEED_DESIGNERS = new Set([
+  'Rafi Pratama',
+  'Dimas Saputra',
+  'Nadia Kusuma',
+  'Bagas Wijaya'
+]);
+
+export function stripLegacySeedItems(data) {
+  if (!data || typeof data !== 'object') return data;
+  const rawDesigns = Array.isArray(data.designs) ? data.designs : [];
+  const cleanedDesigns = rawDesigns
+    .filter(d => {
+      if (LEGACY_SEED_IDS.has(d?.id)) return false;
+      if (d?.fileName === 'COVER_HEAD_V1.SLDPRT' && String(d?.notes || '').includes('contoh pelanggaran penamaan')) {
+        return false;
+      }
+      return true;
+    })
+    .map(d => (LEGACY_SEED_IDS.has(d?.parentId) ? { ...d, parentId: null } : d));
+
+  const activeDesigners = new Set(cleanedDesigns.map(d => d?.designer).filter(Boolean));
+  const rawDesigners = Array.isArray(data?.masterData?.designers) ? data.masterData.designers : [];
+  const cleanedDesigners = rawDesigners.filter(
+    name => !LEGACY_SEED_DESIGNERS.has(name) || activeDesigners.has(name)
+  );
+  if (cleanedDesigners.length === 0) cleanedDesigners.push(DEFAULT_DESIGNER);
+
+  return {
+    ...data,
+    designs: cleanedDesigns,
+    masterData: {
+      ...(data.masterData || { materials: ['Komponen Komersial'] }),
+      designers: cleanedDesigners
+    }
+  };
+}
+
 function inferSubsystemFromPath(fullRepoPath) {
   const segs = fullRepoPath.split('/');
   if (segs[1] === 'COMPONENT' && segs[2]) return segs[2].toUpperCase();
@@ -73,19 +115,19 @@ export function parseTrackerJson(parsed, { activeYear = '2026', fallbackData = n
     if (!designerList.includes(DEFAULT_DESIGNER)) designerList.unshift(DEFAULT_DESIGNER);
     if (!designerList.includes(COTS_DESIGNER)) designerList.push(COTS_DESIGNER);
 
-    const normalized = {
+    const cleaned = stripLegacySeedItems({
       years,
       archivedYears: Array.isArray(parsed.archivedYears) ? parsed.archivedYears : [],
       treesByYear,
       auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [],
       masterData: { ...baseMaster, designers: designerList },
       designs: parsed.designs
-    };
+    });
 
     return {
-      appData: normalized,
+      appData: cleaned,
       sourceFormat: 'plm',
-      count: parsed.designs.length
+      count: cleaned.designs.length
     };
   }
 

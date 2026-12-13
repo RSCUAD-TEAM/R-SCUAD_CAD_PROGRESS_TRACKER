@@ -14,7 +14,9 @@ import {
 } from './utils/namingValidator';
 import { designsToCsv, parseCsvToDesigns } from './utils/csvHelper';
 import { exportTrackerToExcel } from './utils/excelExport';
-import { parseTrackerJson, serializeTrackerJson, syncDesignsWithGithubTree } from './utils/trackerJsonAdapter';
+import {
+  parseTrackerJson, serializeTrackerJson, syncDesignsWithGithubTree, stripLegacySeedItems
+} from './utils/trackerJsonAdapter';
 import { TreeNodeView, InspectorPanel } from './components/TreeExplorer';
 import LineageGraphView from './components/LineageGraph';
 import TrackerTableView from './components/TrackerTable';
@@ -58,7 +60,7 @@ export default function App() {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && Array.isArray(parsed.designs) && parsed.treesByYear) return parsed;
+        if (parsed && Array.isArray(parsed.designs) && parsed.treesByYear) return stripLegacySeedItems(parsed);
       }
     } catch { }
     return getSeedData();
