@@ -1,10 +1,11 @@
-import React from 'react';
-import { Palette, Wrench, X } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { Palette, Wrench, X, Search, ExternalLink } from 'lucide-react';
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis,
   CartesianGrid, Tooltip, Legend, AreaChart, Area
 } from 'recharts';
-import { ASM_PALETTES } from '../data/seed2026';
+import { ASM_PALETTES, COTS_DESIGNER, normalizeVariant } from '../data/seed2026';
+import StatusBadge from './StatusBadge';
 
 export default function DashboardView({
   activeYear,
@@ -24,8 +25,30 @@ export default function DashboardView({
   openAutoFix,
   setBatchFixModal,
   onJumpToLineage,
+  onFilterDesignerInTable,
   pushToast
 }) {
+  const [selectedDesigner, setSelectedDesigner] = useState(null);
+  const [designerSearch, setDesignerSearch] = useState('');
+
+  const { designerTotalCount, selectedDesignerItems } = useMemo(() => {
+    if (!selectedDesigner) return { designerTotalCount: 0, selectedDesignerItems: [] };
+    const allForDesigner = yearDesigns.filter(
+      d => d.designer === selectedDesigner && !d.isCommercial && d.designer !== COTS_DESIGNER
+    );
+    const q = designerSearch.trim().toLowerCase();
+    const filtered = q
+      ? allForDesigner.filter(d =>
+          `${d.fileName} ${d.folderPath} ${d.assembly} ${d.status} ${d.variant} ${d.reason || ''} ${d.notes || ''}`
+            .toLowerCase()
+            .includes(q)
+        )
+      : allForDesigner;
+    const sorted = [...filtered].sort(
+      (a, b) => (a.assembly || '').localeCompare(b.assembly || '') || (a.fileName || '').localeCompare(b.fileName || '')
+    );
+    return { designerTotalCount: allForDesigner.length, selectedDesignerItems: sorted };
+  }, [selectedDesigner, yearDesigns, designerSearch]);
   return (
     <div>
       {/* 4 Flat KPI Cards */}
@@ -172,12 +195,24 @@ export default function DashboardView({
 
         {/* Chart 2: Kontribusi Desainer */}
         <div className={`rounded-[4px] border ${ui.surface} ${ui.border}`}>
-          <div className={`px-3.5 py-2.5 border-b ${ui.subtle} ${ui.border}`}>
+          <div className={`px-3.5 py-2.5 border-b flex items-center justify-between gap-2 ${ui.subtle} ${ui.border}`}>
             <span className="text-[12px] font-bold uppercase tracking-wider">Kontribusi per Desainer</span>
+            <span className={`text-[11px] ${ui.textMuted}`}>Klik batang untuk lihat daftar CAD</span>
           </div>
           <div className="h-[250px] p-3">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={dashboardMetrics.designerData} layout="vertical" margin={{ top: 8, right: 16, left: 24, bottom: 4 }}>
+              <BarChart
+                data={dashboardMetrics.designerData}
+                layout="vertical"
+                margin={{ top: 8, right: 16, left: 24, bottom: 4 }}
+                style={{ cursor: 'pointer' }}
+                onClick={(state) => {
+                  if (state?.activeLabel) {
+                    setSelectedDesigner(state.activeLabel);
+                    setDesignerSearch('');
+                  }
+                }}
+              >
                 <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke={isDark ? '#2A2F38' : '#E5E7EB'} />
                 <XAxis type="number" allowDecimals={false} tick={{ fill: isDark ? '#9CA3AF' : '#4E5663', fontSize: 10, fontFamily: 'monospace' }} axisLine={false} tickLine={false} />
                 <YAxis type="category" dataKey="name" width={100} tick={{ fill: isDark ? '#9CA3AF' : '#4E5663', fontSize: 11 }} axisLine={false} tickLine={false} />
@@ -189,7 +224,21 @@ export default function DashboardView({
                     fontSize: 12
                   }}
                 />
-                <Bar dataKey="count" name="Total Revisi" fill={isDark ? '#3B82F6' : '#1D4ED8'} radius={[0, 2, 2, 0]} barSize={18} />
+                <Bar
+                  dataKey="count"
+                  name="Total Desain"
+                  fill={isDark ? '#3B82F6' : '#1D4ED8'}
+                  radius={[0, 2, 2, 0]}
+                  barSize={18}
+                  cursor="pointer"
+                  onClick={(barData) => {
+                    const name = barData?.name || barData?.payload?.name;
+                    if (name) {
+                      setSelectedDesigner(name);
+                      setDesignerSearch('');
+                    }
+                  }}
+                />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -332,6 +381,101 @@ export default function DashboardView({
           </div>
         </div>
       </div>
+
+      {/* Modal Daftar CAD per Desainer */}
+      {selectedDesigner && (
+        <div
+          className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-2.5 sm:p-4"
+          onClick={() => setSelectedDesigner(null)}
+        >
+          <div
+            className={`w-full max-w-[860px] max-h-[88vh] flex flex-col rounded-[4px] border shadow-2xl overflow-hidden ${ui.surface} ${ui.borderStrong}`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className={`px-3.5 py-2.5 border-b flex items-center justify-between gap-2 flex-wrap ${ui.subtle} ${ui.border}`}>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[13px] font-bold">Daftar CAD: {selectedDesigner}</span>
+                <span className={`px-1.5 py-0.5 rounded-[2px] font-mono text-[10.5px] font-semibold ${isDark ? 'bg-blue-500/15 text-blue-400' : 'bg-blue-100 text-blue-800'}`}>
+                  {designerTotalCount} item ({activeYear})
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                {onFilterDesignerInTable && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onFilterDesignerInTable(selectedDesigner);
+                      setSelectedDesigner(null);
+                    }}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-[4px] border ${ui.btnPrimary}`}
+                  >
+                    <ExternalLink size={11} />
+                    <span>Buka di Tabel Tracker</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setSelectedDesigner(null)}
+                  className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded-[4px] border ${ui.btn}`}
+                >
+                  <X size={12} /> Tutup
+                </button>
+              </div>
+            </div>
+
+            <div className={`px-3.5 py-2 border-b flex items-center gap-2 ${ui.surface} ${ui.border}`}>
+              <div className="relative flex-1">
+                <Search size={13} className={`absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${ui.textMuted}`} />
+                <input
+                  type="text"
+                  value={designerSearch}
+                  onChange={(e) => setDesignerSearch(e.target.value)}
+                  placeholder="Cari nama file, folder, assembly, status..."
+                  className={`w-full pl-8 pr-2.5 py-1.5 text-[12px] rounded-[4px] border outline-none ${ui.input}`}
+                />
+              </div>
+              <span className={`text-[11px] font-mono shrink-0 ${ui.textMuted}`}>
+                {selectedDesignerItems.length} tampil
+              </span>
+            </div>
+
+            <div className="max-h-[60vh] overflow-y-auto">
+              {selectedDesignerItems.length === 0 ? (
+                <div className={`p-6 text-center text-[12px] ${ui.textMuted}`}>
+                  Tidak ada item CAD yang cocok dengan pencarian.
+                </div>
+              ) : (
+                <table className="w-full border-collapse text-[11.5px] text-left">
+                  <thead className={`sticky top-0 z-10 ${ui.subtle}`}>
+                    <tr className={`border-b ${ui.border}`}>
+                      {['Nama File & Path', 'Assembly', 'Varian', 'Versi', 'Status', 'Tanggal'].map(h => (
+                        <th key={h} className={`px-3 py-2 text-[10.5px] font-semibold uppercase tracking-wide whitespace-nowrap ${ui.textSec}`}>
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className={`divide-y ${isDark ? 'divide-[#2A2F38]' : 'divide-[#DCDFE4]'}`}>
+                    {selectedDesignerItems.map(d => (
+                      <tr key={d.id} className={`align-top ${ui.hover}`}>
+                        <td className="px-3 py-2 max-w-[300px]">
+                          <div className="font-mono font-semibold truncate" title={d.fileName}>{d.fileName}</div>
+                          <div className={`font-mono text-[10px] truncate ${ui.textMuted}`} title={d.folderPath}>{d.folderPath}</div>
+                        </td>
+                        <td className="px-3 py-2 font-mono whitespace-nowrap">{d.assembly}</td>
+                        <td className="px-3 py-2 font-mono whitespace-nowrap">{normalizeVariant(d.variant)}</td>
+                        <td className="px-3 py-2 font-mono whitespace-nowrap">{d.versionFolder}/</td>
+                        <td className="px-3 py-2 whitespace-nowrap"><StatusBadge status={d.status} isDark={isDark} /></td>
+                        <td className="px-3 py-2 font-mono whitespace-nowrap">{d.date}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

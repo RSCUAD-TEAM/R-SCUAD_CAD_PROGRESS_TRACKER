@@ -1473,7 +1473,9 @@ export default function App() {
                     </select>
                     <select value={fltDesigner} onChange={(e) => setFltDesigner(e.target.value)} className={`px-2 py-1.5 text-[12px] rounded-[4px] border outline-none ${ui.input}`}>
                       <option value="ALL">Desainer: Semua</option>
-                      {appData.masterData.designers.map(d => <option key={d} value={d}>{d}</option>)}
+                      {Array.from(new Set([...appData.masterData.designers, ...yearDesigns.map(d => d.designer).filter(Boolean)])).map(d => (
+                        <option key={d} value={d}>{d}</option>
+                      ))}
                     </select>
                   </div>
                   <button
@@ -1537,6 +1539,16 @@ export default function App() {
                 setSelectedLineageFamily(fam);
                 setActiveMainTab('tracker');
                 setActiveSubTab('lineage');
+              }}
+              onFilterDesignerInTable={(designerName) => {
+                setFltDesigner(designerName);
+                setFltAssembly('ALL');
+                setFltType('ALL');
+                setFltStatus('ALL');
+                setVariantFilter('ALL');
+                setQuickSearch('');
+                setActiveMainTab('tracker');
+                setActiveSubTab('table');
               }}
               pushToast={pushToast}
             />
