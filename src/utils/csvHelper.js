@@ -1,3 +1,6 @@
+import { normalizeVariant } from '../data/seed2026';
+import { isCommercialWhitelist } from './namingValidator';
+
 const CSV_HEADERS = [
   'Tahun',
   'Nama File',
@@ -104,10 +107,51 @@ function parseBool(val) {
   return v === 'YA' || v === 'YES' || v === 'TRUE' || v === '1' || v === '✓';
 }
 
+const VALID_ASSEMBLIES = new Set(['BODY', 'HAND', 'HEAD', 'LEG', 'URDF', 'ARCHIVE', 'ROOT']);
+const STATUS_MAP = {
+  draft: 'Draft',
+  'in progress': 'In Progress',
+  in_progress: 'In Progress',
+  inprogress: 'In Progress',
+  review: 'Review',
+  revisi: 'Revisi',
+  approved: 'Approved',
+  manufaktur: 'Manufaktur'
+};
+
+function normalizeStatus(raw) {
+  const key = String(raw || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  return STATUS_MAP[key] || 'Draft';
+}
+
+function normalizeAssembly(rawAsm, folderPath) {
+  const upper = String(rawAsm || '').trim().toUpperCase();
+  if (VALID_ASSEMBLIES.has(upper)) return upper;
+  const segs = String(folderPath || '').split('/');
+  if (segs[1]?.toUpperCase() === 'COMPONENT' && segs[2]) return segs[2].toUpperCase();
+  if (segs[1]?.toUpperCase() === 'URDF') return 'URDF';
+  if (segs[1]?.toUpperCase() === 'ARCHIVE') return 'ARCHIVE';
+  return 'ROOT';
+}
+
+function normalizeDate(raw) {
+  const val = String(raw || '').trim();
+  const ymd = val.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+  if (ymd) {
+    return `${ymd[1]}-${ymd[2].padStart(2, '0')}-${ymd[3].padStart(2, '0')}`;
+  }
+  const dmy = val.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+  if (dmy) {
+    return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+  }
+  return new Date().toISOString().split('T')[0];
+}
+
 export function parseCsvToDesigns(csvText, { activeYear, defaultDesigner, defaultMaterial }) {
-  const firstLine = csvText.split(/\r?\n/)[0] || '';
+  const cleanCsv = String(csvText || '').replace(/^\uFEFF/, '');
+  const firstLine = cleanCsv.split(/\r?\n/)[0] || '';
   const delimiter = (firstLine.match(/;/g) || []).length > (firstLine.match(/,/g) || []).length ? ';' : ',';
-  const rows = splitCsvLines(csvText, delimiter);
+  const rows = splitCsvLines(cleanCsv, delimiter);
   if (rows.length < 2) throw new Error('File CSV kosong atau tidak memiliki baris data.');
 
   const headers = rows[0].map(h => h.trim().toLowerCase());
@@ -140,29 +184,33 @@ export function parseCsvToDesigns(csvText, { activeYear, defaultDesigner, defaul
     const fileName = (r[iFileName] || '').trim();
     const fileTypeRaw = (iType >= 0 ? r[iType] : '').trim().toUpperCase();
     const fileType = fileTypeRaw.includes('ASM') || fileName.toUpperCase().endsWith('.SLDASM') ? 'SLDASM' : 'SLDPRT';
-    const year = (iYear >= 0 && r[iYear]?.trim()) ? r[iYear].trim() : activeYear;
+    const year = (iYear >= 0 && r[iYear]?.trim()) ? r[iYear].trim() : String(activeYear || '2026');
     const baseFam = fileName.replace(/\.(SLDPRT|SLDASM)$/i, '').toUpperCase() || `ITEM_${n + 1}`;
+    const folderPath = (iFolder >= 0 && r[iFolder]?.trim())
+      ? r[iFolder].trim().replace(/^\/+|\/+$/g, '')
+      : `${year}/COMPONENT/BODY/PART`;
+    const isCommercial = (iComm >= 0 ? parseBool(r[iComm]) : false) || isCommercialWhitelist(fileName, false);
 
     return {
       id: `d-csv-${now}-${n}`,
       year,
-      folderPath: (iFolder >= 0 && r[iFolder]?.trim()) ? r[iFolder].trim() : `${year}/COMPONENT/BODY/PART`,
+      folderPath,
       versionFolder: (iVer >= 0 && r[iVer]?.trim()) ? r[iVer].trim().toUpperCase() : 'V1',
       fileType,
-      variant: (iVar >= 0 && r[iVar]?.trim()) ? r[iVar].trim() : 'BASE-ROBOT',
-      assembly: (iAsm >= 0 && r[iAsm]?.trim()) ? r[iAsm].trim() : 'ROOT',
+      variant: normalizeVariant(iVar >= 0 ? r[iVar] : 'BASE-ROBOT'),
+      assembly: normalizeAssembly(iAsm >= 0 ? r[iAsm] : '', folderPath),
       family: (iFam >= 0 && r[iFam]?.trim()) ? r[iFam].trim().toUpperCase() : baseFam,
       fileName,
       parentId: null,
       designer: (iDes >= 0 && r[iDes]?.trim()) ? r[iDes].trim() : (defaultDesigner || ''),
-      date: (iDate >= 0 && r[iDate]?.trim()) ? r[iDate].trim() : new Date().toISOString().split('T')[0],
+      date: normalizeDate(iDate >= 0 ? r[iDate] : ''),
       material: (iMat >= 0 && r[iMat]?.trim()) ? r[iMat].trim() : (defaultMaterial || ''),
-      status: (iStatus >= 0 && r[iStatus]?.trim()) ? r[iStatus].trim() : 'Draft',
-      isCommercial: iComm >= 0 ? parseBool(r[iComm]) : false,
+      status: normalizeStatus(iStatus >= 0 ? r[iStatus] : ''),
+      isCommercial,
       hasStep: iStep >= 0 ? parseBool(r[iStep]) : false,
       hasDxf: iDxf >= 0 ? parseBool(r[iDxf]) : false,
       reason: (iReason >= 0 && r[iReason]) ? r[iReason].trim() : '',
-      notes: (iNotes >= 0 && r[iNotes]) ? r[iNotes].trim() : 'Diimpor dari CSV/Spreadsheet'
+      notes: (iNotes >= 0 && r[iNotes]) ? r[iNotes].trim() : ''
     };
   }).filter(d => d.fileName);
 }

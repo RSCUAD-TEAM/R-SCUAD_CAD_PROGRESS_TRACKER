@@ -949,23 +949,87 @@ export default function App() {
           pushToast('Tidak ada baris valid yang ditemukan di CSV.', 'error');
           return;
         }
+        const canonicalKey = (item) => {
+          const rawFolder = String(item.folderPath || '').replace(/^\/+|\/+$/g, '');
+          const fileName = String(item.fileName || '').trim();
+          const fullPath = /\.(SLDASM|SLDPRT)$/i.test(rawFolder)
+            ? rawFolder
+            : (rawFolder ? `${rawFolder}/${fileName}` : fileName);
+          return `${String(item.year || activeYear)}|${fullPath.toUpperCase()}`;
+        };
+
+        const currentDesigns = latestAppDataRef.current?.designs || [];
+        const existingKeys = new Set(currentDesigns.map(canonicalKey));
+        let updatedCount = 0;
+        let addedCount = 0;
+        imported.forEach(item => {
+          const k = canonicalKey(item);
+          if (existingKeys.has(k)) updatedCount += 1;
+          else {
+            existingKeys.add(k);
+            addedCount += 1;
+          }
+        });
+
         setAppData(prev => {
           const designers = new Set(prev.masterData.designers);
           const materials = new Set(prev.masterData.materials);
+          const nextDesigns = [...prev.designs];
+          const existingMap = new Map();
+          nextDesigns.forEach((d, idx) => {
+            existingMap.set(canonicalKey(d), idx);
+          });
+
+          const nextYears = new Set(prev.years || ['2026']);
+          const nextTrees = { ...(prev.treesByYear || {}) };
+
           imported.forEach(item => {
             if (item.designer) designers.add(item.designer);
             if (item.material) materials.add(item.material);
+            if (item.year && !nextYears.has(item.year)) {
+              nextYears.add(item.year);
+              if (!nextTrees[item.year]) nextTrees[item.year] = buildTreeForYear(item.year);
+            }
+
+            const key = canonicalKey(item);
+            if (existingMap.has(key)) {
+              const idx = existingMap.get(key);
+              const existing = nextDesigns[idx];
+              nextDesigns[idx] = {
+                ...existing,
+                ...item,
+                id: existing.id,
+                parentId: existing.parentId ?? null,
+                folderPath: /\.(SLDASM|SLDPRT)$/i.test(String(existing.folderPath || ''))
+                  ? existing.folderPath
+                  : item.folderPath,
+                reason: item.reason || existing.reason || '',
+                notes: item.notes || existing.notes || ''
+              };
+            } else {
+              existingMap.set(key, nextDesigns.length);
+              nextDesigns.push(item);
+            }
           });
-          return {
+
+          const next = {
             ...prev,
-            designs: [...prev.designs, ...imported],
+            years: Array.from(nextYears).sort(),
+            treesByYear: nextTrees,
+            designs: nextDesigns,
             masterData: {
               designers: Array.from(designers),
               materials: Array.from(materials)
             }
           };
+          latestAppDataRef.current = next;
+          return next;
         });
-        pushToast(`${imported.length} item desain berhasil diimpor dari CSV.`, 'success');
+        addGhLog(`Impor CSV: ${updatedCount} item diperbarui, ${addedCount} item baru (belum di-Push ke GitHub).`, 'info');
+        pushToast(
+          `Impor CSV selesai (${updatedCount} diperbarui, ${addedCount} baru). Klik "3. Push ke GitHub" agar tersimpan permanen.`,
+          'success'
+        );
       } catch (err) {
         pushToast(err.message || 'Gagal membaca file CSV.', 'error');
       }
