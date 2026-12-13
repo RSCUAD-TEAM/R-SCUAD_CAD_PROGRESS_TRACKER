@@ -205,16 +205,6 @@ export default function App() {
     fltAssembly, fltType, fltStatus, fltDesigner, fltMissingGithub
   ]);
 
-  useEffect(() => {
-    if (!hasUnpushedChanges || isViewerMode) return undefined;
-    const handleBeforeUnload = (e) => {
-      e.preventDefault();
-      e.returnValue = '';
-    };
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [hasUnpushedChanges, isViewerMode]);
-
   // Toast helper
   const pushToast = useCallback((msg, type = 'info', withUndo = false) => {
     const id = Date.now() + Math.random();
@@ -249,6 +239,16 @@ export default function App() {
 
   const isViewerMode = authSession?.mode === 'github' && authSession?.canPush === false;
   const isReadOnly = isArchived || isViewerMode;
+
+  useEffect(() => {
+    if (!hasUnpushedChanges || isViewerMode) return undefined;
+    const handleBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [hasUnpushedChanges, isViewerMode]);
 
   const yearDesigns = useMemo(
     () => appData.designs.filter(d => (d.year || '2026') === activeYear),
