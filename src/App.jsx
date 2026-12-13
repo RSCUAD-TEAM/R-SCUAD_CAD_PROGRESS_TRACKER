@@ -6,7 +6,8 @@ import {
 } from 'lucide-react';
 import {
   THEME_KEY, STORAGE_KEY, GH_KEY, PALETTE_KEY, LOCKED_REPO,
-  ASM_PALETTES, VARIANT_OPTIONS, COTS_DESIGNER, DEFAULT_DESIGNER, buildTreeForYear, getSeedData
+  ASM_PALETTES, VARIANT_OPTIONS, COTS_DESIGNER, DEFAULT_DESIGNER,
+  normalizeVariant, buildTreeForYear, getSeedData
 } from './data/seed2026';
 import {
   validateNaming, computeAutoFix, addFolderNodeImmutable,
@@ -577,7 +578,7 @@ export default function App() {
       const previewSync = syncDesignsWithGithubTree(latestAppDataRef.current?.designs || [], data.tree || [], activeYear);
       const { stats } = previewSync;
 
-      if (builtTree || stats.added > 0 || stats.removed > 0 || stats.updatedOutputs > 0) {
+      if (builtTree || stats.added > 0 || stats.removed > 0 || stats.merged > 0 || stats.updatedOutputs > 0) {
         setAppData(prev => {
           const synced = syncDesignsWithGithubTree(prev.designs, data.tree || [], activeYear);
           const next = {
@@ -603,18 +604,20 @@ export default function App() {
       }
 
       addGhLog(`Scan selesai: ditemukan ${cadFiles.length} file .SLDPRT/.SLDASM di folder ${activeYear}/`, 'ok');
-      const syncParts = [`+${stats.added} baru`, `-${stats.removed} usang dihapus`];
+      const syncParts = [`+${stats.added} baru`, `-${stats.removed} usang/duplikat dibersihkan`];
+      if (stats.merged > 0) syncParts.push(`${stats.merged} duplikat digabung ke path repo`);
       if (stats.updatedOutputs > 0) syncParts.push(`${stats.updatedOutputs} STEP/DXF terdeteksi`);
       addGhLog(`Sync daftar CAD: ${syncParts.join(', ')}`, 'ok');
       if (stats.keptMissing > 0) {
-        addGhLog(`${stats.keptMissing} item tidak ada di repo dipertahankan karena memiliki metadata/status khusus`, 'info');
+        addGhLog(`${stats.keptMissing} item tidak ada di repo dipertahankan karena tidak ada padanan nama file`, 'info');
       }
       cadFiles.slice(0, 8).forEach(f => addGhLog(`  • ${f.path}`, 'info'));
       setTreeSource(`GitHub: ${owner}/${repo}`);
 
-      if (!silent || stats.added > 0 || stats.removed > 0 || stats.updatedOutputs > 0) {
+      if (!silent || stats.added > 0 || stats.removed > 0 || stats.merged > 0 || stats.updatedOutputs > 0) {
+        const extra = stats.merged > 0 ? `, ${stats.merged} digabung ke path repo` : '';
         pushToast(
-          `Sinkronisasi ${activeYear}/ selesai (${cadFiles.length} file CAD: +${stats.added} baru, -${stats.removed} usang).`,
+          `Sinkronisasi ${activeYear}/ selesai (${cadFiles.length} file CAD: +${stats.added} baru, -${stats.removed} dibersihkan${extra}).`,
           'success'
         );
       }
@@ -960,15 +963,52 @@ export default function App() {
           return `${String(item.year || activeYear)}|${fullPath.toUpperCase()}`;
         };
 
+        const findMatchingDesignIndex = (designsList, item) => {
+          const exactKey = canonicalKey(item);
+          const exactIdx = designsList.findIndex(d => canonicalKey(d) === exactKey);
+          if (exactIdx !== -1) return exactIdx;
+
+          const itemYear = String(item.year || activeYear);
+          const itemFile = String(item.fileName || '').trim().toUpperCase();
+          if (!itemFile) return -1;
+
+          const nameMatches = [];
+          designsList.forEach((d, idx) => {
+            if (String(d.year || activeYear) === itemYear && String(d.fileName || '').trim().toUpperCase() === itemFile) {
+              nameMatches.push(idx);
+            }
+          });
+          if (nameMatches.length === 0) return -1;
+          if (nameMatches.length === 1) return nameMatches[0];
+
+          const itemVar = normalizeVariant(item.variant);
+          const itemVer = String(item.versionFolder || '').toUpperCase();
+          const itemAsm = String(item.assembly || '').toUpperCase();
+          let bestIdx = nameMatches[0];
+          let bestScore = -1;
+          nameMatches.forEach((idx) => {
+            const d = designsList[idx];
+            let score = 0;
+            if (normalizeVariant(d.variant) === itemVar) score += 4;
+            if (String(d.assembly || '').toUpperCase() === itemAsm) score += 2;
+            if (String(d.versionFolder || '').toUpperCase() === itemVer) score += 1;
+            if (score > bestScore) {
+              bestScore = score;
+              bestIdx = idx;
+            }
+          });
+          return bestIdx;
+        };
+
         const currentDesigns = latestAppDataRef.current?.designs || [];
-        const existingKeys = new Set(currentDesigns.map(canonicalKey));
+        const simulated = [...currentDesigns];
         let updatedCount = 0;
         let addedCount = 0;
         imported.forEach(item => {
-          const k = canonicalKey(item);
-          if (existingKeys.has(k)) updatedCount += 1;
+          const idx = findMatchingDesignIndex(simulated, item);
+          if (idx !== -1) updatedCount += 1;
           else {
-            existingKeys.add(k);
+            simulated.push(item);
             addedCount += 1;
           }
         });
@@ -977,11 +1017,6 @@ export default function App() {
           const designers = new Set(prev.masterData.designers);
           const materials = new Set(prev.masterData.materials);
           const nextDesigns = [...prev.designs];
-          const existingMap = new Map();
-          nextDesigns.forEach((d, idx) => {
-            existingMap.set(canonicalKey(d), idx);
-          });
-
           const nextYears = new Set(prev.years || ['2026']);
           const nextTrees = { ...(prev.treesByYear || {}) };
 
@@ -993,23 +1028,25 @@ export default function App() {
               if (!nextTrees[item.year]) nextTrees[item.year] = buildTreeForYear(item.year);
             }
 
-            const key = canonicalKey(item);
-            if (existingMap.has(key)) {
-              const idx = existingMap.get(key);
+            const idx = findMatchingDesignIndex(nextDesigns, item);
+            if (idx !== -1) {
               const existing = nextDesigns[idx];
               nextDesigns[idx] = {
                 ...existing,
                 ...item,
                 id: existing.id,
                 parentId: existing.parentId ?? null,
-                folderPath: /\.(SLDASM|SLDPRT)$/i.test(String(existing.folderPath || ''))
-                  ? existing.folderPath
-                  : item.folderPath,
+                folderPath: existing.folderPath || item.folderPath,
+                assembly: existing.assembly || item.assembly,
+                versionFolder: existing.versionFolder || item.versionFolder,
+                variant: existing.variant || item.variant,
+                isCommercial: Boolean(existing.isCommercial || item.isCommercial),
+                hasStep: Boolean(existing.hasStep || item.hasStep),
+                hasDxf: Boolean(existing.hasDxf || item.hasDxf),
                 reason: item.reason || existing.reason || '',
                 notes: item.notes || existing.notes || ''
               };
             } else {
-              existingMap.set(key, nextDesigns.length);
               nextDesigns.push(item);
             }
           });

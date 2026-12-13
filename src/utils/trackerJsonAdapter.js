@@ -1,4 +1,4 @@
-import { buildTreeForYear, COTS_DESIGNER, DEFAULT_DESIGNER } from '../data/seed2026';
+import { buildTreeForYear, COTS_DESIGNER, DEFAULT_DESIGNER, normalizeVariant } from '../data/seed2026';
 import { isCommercialWhitelist } from './namingValidator';
 
 const VALID_STATUSES = new Set([
@@ -276,6 +276,110 @@ function getDesignRepoPath(d) {
     : (rawFolder ? `${rawFolder}/${fileName}` : fileName);
 }
 
+function isDefaultStatusVal(d) {
+  return !d?.status || d.status === 'In Progress' || (d?.isCommercial && d.status === 'Approved');
+}
+
+function isDefaultDesignerVal(d) {
+  return (
+    !d?.designer ||
+    d.designer === DEFAULT_DESIGNER ||
+    d.designer === 'Tim Mekanik' ||
+    d.designer === COTS_DESIGNER
+  );
+}
+
+function mergeMetadataIntoLive(liveItem, srcItem) {
+  const nextDesigner = isDefaultDesignerVal(liveItem) && !isDefaultDesignerVal(srcItem)
+    ? srcItem.designer
+    : (liveItem.designer || srcItem.designer || DEFAULT_DESIGNER);
+  const nextStatus = isDefaultStatusVal(liveItem) && !isDefaultStatusVal(srcItem)
+    ? srcItem.status
+    : (liveItem.status || srcItem.status || 'In Progress');
+  const nextDate = isDefaultStatusVal(liveItem) && isDefaultDesignerVal(liveItem) && srcItem.date
+    ? srcItem.date
+    : (liveItem.date || srcItem.date);
+
+  return {
+    ...liveItem,
+    designer: nextDesigner,
+    status: nextStatus,
+    date: nextDate,
+    material: liveItem.material || srcItem.material || '',
+    hasStep: Boolean(liveItem.hasStep || srcItem.hasStep),
+    hasDxf: Boolean(liveItem.hasDxf || srcItem.hasDxf),
+    isCommercial: Boolean(liveItem.isCommercial || srcItem.isCommercial),
+    reason: String(liveItem.reason || '').trim() || String(srcItem.reason || '').trim(),
+    notes: String(liveItem.notes || '').trim() || String(srcItem.notes || '').trim(),
+    parentId: liveItem.parentId ?? srcItem.parentId ?? null
+  };
+}
+
+function buildLiveEntryDesign(entry, year, today, stepKeys, dxfKeys, existingIds) {
+  const fileName = entry.path.split('/').pop() || '';
+  const isAsm = /\.SLDASM$/i.test(fileName);
+  const lastSlash = entry.path.lastIndexOf('/');
+  const folderPath = isAsm
+    ? entry.path
+    : (lastSlash >= 0 ? entry.path.slice(0, lastSlash) : year);
+  const assembly = inferSubsystemFromPath(entry.path);
+  const variant = inferVariantFromPath(entry.path);
+  const versionFolder = detectVersionFolder(entry.path);
+  const family = fileName.replace(/\.(SLDPRT|SLDASM)$/i, '');
+  const isCommercial = isCommercialComponent(entry.path, fileName);
+  const stemKey = entry.path.replace(/\.(SLDPRT|SLDASM)$/i, '').toUpperCase();
+
+  const slug = entry.path.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  let candidateId = `gh-${year}-${slug}`;
+  let suffix = 1;
+  while (existingIds.has(candidateId)) {
+    suffix += 1;
+    candidateId = `gh-${year}-${slug}-${suffix}`;
+  }
+  existingIds.add(candidateId);
+
+  return {
+    id: candidateId,
+    year,
+    assembly,
+    folderPath,
+    versionFolder,
+    fileType: isAsm ? 'SLDASM' : 'SLDPRT',
+    variant,
+    family,
+    fileName,
+    parentId: null,
+    designer: isCommercial ? COTS_DESIGNER : DEFAULT_DESIGNER,
+    date: today,
+    material: isCommercial ? 'Komponen Komersial' : '',
+    status: isCommercial ? 'Approved' : 'In Progress',
+    isCommercial,
+    hasStep: stepKeys.has(stemKey),
+    hasDxf: dxfKeys.has(stemKey),
+    reason: '',
+    notes: ''
+  };
+}
+
+function pickBestCandidate(candidates, missing, getMeta) {
+  if (candidates.length <= 1) return candidates[0];
+  const mVar = normalizeVariant(missing?.variant);
+  const mAsm = String(missing?.assembly || '').toUpperCase();
+  let best = candidates[0];
+  let bestScore = -1;
+  for (const cand of candidates) {
+    const meta = getMeta(cand);
+    let score = 0;
+    if (normalizeVariant(meta.variant) === mVar) score += 2;
+    if (String(meta.assembly || '').toUpperCase() === mAsm) score += 1;
+    if (score > bestScore) {
+      bestScore = score;
+      best = cand;
+    }
+  }
+  return best;
+}
+
 export function syncDesignsWithGithubTree(existingDesigns, treeEntries, activeYear = '2026') {
   const safeDesigns = Array.isArray(existingDesigns) ? existingDesigns : [];
   const year = String(activeYear || '2026');
@@ -303,7 +407,7 @@ export function syncDesignsWithGithubTree(existingDesigns, treeEntries, activeYe
   if (cadEntries.length === 0) {
     return {
       designs: safeDesigns,
-      stats: { totalCad: 0, added: 0, removed: 0, keptMissing: 0, updatedOutputs: 0 }
+      stats: { totalCad: 0, added: 0, removed: 0, merged: 0, keptMissing: 0, updatedOutputs: 0 }
     };
   }
 
@@ -319,113 +423,136 @@ export function syncDesignsWithGithubTree(existingDesigns, treeEntries, activeYe
     else otherYearDesigns.push(d);
   });
 
-  const matchedKeys = new Set();
-  const keptDesigns = [];
+  const liveByPath = new Map();
+  const missingDesigns = [];
   let removed = 0;
+  let merged = 0;
   let keptMissing = 0;
   let updatedOutputs = 0;
 
+  // Pass 1: Match exact paths & deduplicate exact-path duplicates
   yearDesigns.forEach((d) => {
     const fullPath = getDesignRepoPath(d);
     const pathKey = fullPath.toUpperCase();
 
     if (livePathMap.has(pathKey)) {
-      matchedKeys.add(pathKey);
       const stemKey = fullPath.replace(/\.(SLDPRT|SLDASM)$/i, '').toUpperCase();
       const nextHasStep = Boolean(d.hasStep || stepKeys.has(stemKey));
       const nextHasDxf = Boolean(d.hasDxf || dxfKeys.has(stemKey));
       if (nextHasStep !== Boolean(d.hasStep) || nextHasDxf !== Boolean(d.hasDxf)) {
         updatedOutputs += 1;
-        keptDesigns.push({ ...d, hasStep: nextHasStep, hasDxf: nextHasDxf });
+      }
+      const nextItem = { ...d, hasStep: nextHasStep, hasDxf: nextHasDxf };
+      if (liveByPath.has(pathKey)) {
+        liveByPath.set(pathKey, mergeMetadataIntoLive(liveByPath.get(pathKey), nextItem));
+        removed += 1;
+        merged += 1;
       } else {
-        keptDesigns.push(d);
+        liveByPath.set(pathKey, nextItem);
       }
       return;
     }
 
-    const isAutoId = /^(comp|gh)-/i.test(String(d?.id || ''));
-    const isDefaultStatus = d?.status === 'In Progress' || !d?.status || (d?.isCommercial && d?.status === 'Approved');
-    const isDefaultDesigner =
-      !d?.designer ||
-      d.designer === DEFAULT_DESIGNER ||
-      d.designer === 'Tim Mekanik' ||
-      d.designer === COTS_DESIGNER;
+    missingDesigns.push(d);
+  });
+
+  // Pass 2: Match missing-path entries to live repo files sharing exact fileName
+  const liveByFileName = new Map();
+  liveByPath.forEach((design, pathKey) => {
+    const fnKey = String(design?.fileName || '').trim().toUpperCase();
+    if (!fnKey) return;
+    if (!liveByFileName.has(fnKey)) liveByFileName.set(fnKey, []);
+    liveByFileName.get(fnKey).push(pathKey);
+  });
+
+  const unmatchedEntriesByFileName = new Map();
+  cadEntries.forEach((entry) => {
+    const pathKey = entry.path.toUpperCase();
+    if (liveByPath.has(pathKey)) return;
+    const fnKey = (entry.path.split('/').pop() || '').trim().toUpperCase();
+    if (!fnKey) return;
+    if (!unmatchedEntriesByFileName.has(fnKey)) unmatchedEntriesByFileName.set(fnKey, []);
+    unmatchedEntriesByFileName.get(fnKey).push(entry);
+  });
+
+  const existingIds = new Set(safeDesigns.map(d => d?.id).filter(Boolean));
+  const keptMissingDesigns = [];
+
+  missingDesigns.forEach((m) => {
+    const fnKey = String(m?.fileName || '').trim().toUpperCase();
+    const liveCandidates = fnKey ? (liveByFileName.get(fnKey) || []) : [];
+
+    if (liveCandidates.length > 0) {
+      const targetKey = pickBestCandidate(liveCandidates, m, (pk) => liveByPath.get(pk) || {});
+      liveByPath.set(targetKey, mergeMetadataIntoLive(liveByPath.get(targetKey), m));
+      removed += 1;
+      merged += 1;
+      return;
+    }
+
+    const unmatchedCandidates = fnKey ? (unmatchedEntriesByFileName.get(fnKey) || []) : [];
+    if (unmatchedCandidates.length > 0) {
+      const targetEntry = pickBestCandidate(unmatchedCandidates, m, (e) => ({
+        variant: inferVariantFromPath(e.path),
+        assembly: inferSubsystemFromPath(e.path)
+      }));
+      const idxToRemove = unmatchedCandidates.indexOf(targetEntry);
+      if (idxToRemove >= 0) unmatchedCandidates.splice(idxToRemove, 1);
+
+      const liveDesign = buildLiveEntryDesign(targetEntry, year, today, stepKeys, dxfKeys, existingIds);
+      const relocated = mergeMetadataIntoLive(liveDesign, m);
+      const targetKey = targetEntry.path.toUpperCase();
+      liveByPath.set(targetKey, relocated);
+      if (!liveByFileName.has(fnKey)) liveByFileName.set(fnKey, []);
+      liveByFileName.get(fnKey).push(targetKey);
+      merged += 1;
+      return;
+    }
+
+    const isAutoId = /^(comp|gh)-/i.test(String(m?.id || ''));
     const isDefaultMeta =
-      isDefaultStatus &&
-      isDefaultDesigner &&
-      !String(d?.notes || '').trim() &&
-      !String(d?.reason || '').trim() &&
-      !d?.parentId;
+      isDefaultStatusVal(m) &&
+      isDefaultDesignerVal(m) &&
+      !String(m?.notes || '').trim() &&
+      !String(m?.reason || '').trim() &&
+      !m?.parentId;
 
     if (isAutoId && isDefaultMeta) {
       removed += 1;
     } else {
       keptMissing += 1;
-      keptDesigns.push(d);
+      keptMissingDesigns.push(m);
     }
   });
 
-  const existingIds = new Set(safeDesigns.map(d => d?.id).filter(Boolean));
+  // Pass 3: Add any remaining new files from GitHub repo
   const addedDesigns = [];
   let added = 0;
 
   cadEntries.forEach((entry) => {
     const pathKey = entry.path.toUpperCase();
-    if (matchedKeys.has(pathKey)) return;
-    matchedKeys.add(pathKey);
-
-    const fileName = entry.path.split('/').pop() || '';
-    const isAsm = /\.SLDASM$/i.test(fileName);
-    const lastSlash = entry.path.lastIndexOf('/');
-    const folderPath = isAsm
-      ? entry.path
-      : (lastSlash >= 0 ? entry.path.slice(0, lastSlash) : year);
-    const assembly = inferSubsystemFromPath(entry.path);
-    const variant = inferVariantFromPath(entry.path);
-    const versionFolder = detectVersionFolder(entry.path);
-    const family = fileName.replace(/\.(SLDPRT|SLDASM)$/i, '');
-    const isCommercial = isCommercialComponent(entry.path, fileName);
-    const stemKey = entry.path.replace(/\.(SLDPRT|SLDASM)$/i, '').toUpperCase();
-
-    const slug = entry.path.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    let candidateId = `gh-${year}-${slug}`;
-    let suffix = 1;
-    while (existingIds.has(candidateId)) {
-      suffix += 1;
-      candidateId = `gh-${year}-${slug}-${suffix}`;
-    }
-    existingIds.add(candidateId);
-
+    if (liveByPath.has(pathKey)) return;
     added += 1;
-    addedDesigns.push({
-      id: candidateId,
-      year,
-      assembly,
-      folderPath,
-      versionFolder,
-      fileType: isAsm ? 'SLDASM' : 'SLDPRT',
-      variant,
-      family,
-      fileName,
-      parentId: null,
-      designer: isCommercial ? COTS_DESIGNER : DEFAULT_DESIGNER,
-      date: today,
-      material: isCommercial ? 'Komponen Komersial' : '',
-      status: isCommercial ? 'Approved' : 'In Progress',
-      isCommercial,
-      hasStep: stepKeys.has(stemKey),
-      hasDxf: dxfKeys.has(stemKey),
-      reason: '',
-      notes: ''
-    });
+    const created = buildLiveEntryDesign(entry, year, today, stepKeys, dxfKeys, existingIds);
+    liveByPath.set(pathKey, created);
+    addedDesigns.push(created);
+  });
+
+  const orderedLiveDesigns = [];
+  cadEntries.forEach((entry) => {
+    const item = liveByPath.get(entry.path.toUpperCase());
+    if (item && !addedDesigns.includes(item)) {
+      orderedLiveDesigns.push(item);
+    }
   });
 
   return {
-    designs: [...otherYearDesigns, ...keptDesigns, ...addedDesigns],
+    designs: [...otherYearDesigns, ...orderedLiveDesigns, ...keptMissingDesigns, ...addedDesigns],
     stats: {
       totalCad: cadEntries.length,
       added,
       removed,
+      merged,
       keptMissing,
       updatedOutputs
     }
