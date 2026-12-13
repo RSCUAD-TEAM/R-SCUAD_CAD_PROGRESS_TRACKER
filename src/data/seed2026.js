@@ -248,8 +248,8 @@ export function getSeedData() {
     treesByYear: { '2026': buildTreeForYear('2026') },
     auditLogs: [],
     masterData: {
-      designers: [DEFAULT_DESIGNER, 'Arvin Mahmud', 'Rafi Pratama', 'Dimas Saputra', 'Nadia Kusuma', 'Bagas Wijaya', COTS_DESIGNER],
-      materials: ['Aluminium 6061-T6', 'Aluminium 7075', 'PLA+ (3D Print)', 'PETG-CF (3D Print)', 'Carbon Fiber 2mm', 'TPU 95A (Damper)', 'Komponen Komersial']
+      designers: [DEFAULT_DESIGNER],
+      materials: ['Komponen Komersial']
     },
     designs: [
       {
