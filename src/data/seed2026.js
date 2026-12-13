@@ -2,6 +2,7 @@ export const THEME_KEY = 'rscuad_plm_theme_v1';
 export const STORAGE_KEY = 'rscuad_plm_workstation_v2';
 export const GH_KEY = 'rscuad_plm_gh_cfg_v2';
 export const PALETTE_KEY = 'rscuad_plm_asm_palette_v1';
+export const NAV_STATE_KEY = 'rscuad_plm_nav_v1';
 
 export const COTS_DESIGNER = 'Pabrikan / COTS';
 export const DEFAULT_DESIGNER = 'Tim Mekanik (Alumni)';

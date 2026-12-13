@@ -1,7 +1,125 @@
-import React, { useState, useMemo } from 'react';
-import { X, Lock, GitBranch, Download, Loader2, Upload } from 'lucide-react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { X, Lock, GitBranch, Download, Loader2, Upload, Search, ChevronDown } from 'lucide-react';
 import { validateNaming, computeAutoFix } from '../utils/namingValidator';
 import { LOCKED_REPO, VARIANT_OPTIONS, normalizeVariant, COTS_DESIGNER, DEFAULT_DESIGNER } from '../data/seed2026';
+
+export function SearchableSelect({
+  value,
+  onChange,
+  options,
+  placeholder = 'Pilih...',
+  searchPlaceholder = 'Ketik untuk mencari...',
+  mono = false,
+  ui,
+  isDark
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const containerRef = useRef(null);
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const handleOutside = (e) => {
+      if (containerRef.current && !containerRef.current.contains(e.target)) {
+        setOpen(false);
+      }
+    };
+    const handleKey = (e) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    const t = setTimeout(() => inputRef.current?.focus(), 10);
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [open]);
+
+  const selectedOption = options.find(opt => opt.value === value);
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return options;
+    return options.filter(opt =>
+      String(opt.label || '').toLowerCase().includes(q) ||
+      String(opt.value || '').toLowerCase().includes(q)
+    );
+  }, [options, query]);
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => {
+          setOpen(prev => {
+            const next = !prev;
+            if (next) setQuery('');
+            return next;
+          });
+        }}
+        className={`w-full px-2.5 py-1.5 text-[12px] rounded-[4px] border outline-none flex items-center justify-between gap-2 text-left ${mono ? 'font-mono' : ''} ${ui.input}`}
+      >
+        <span className={`truncate ${selectedOption ? '' : ui.textMuted}`}>
+          {selectedOption ? selectedOption.label : placeholder}
+        </span>
+        <ChevronDown size={13} className={`shrink-0 transition-transform ${open ? 'rotate-180' : ''} ${ui.textMuted}`} />
+      </button>
+
+      {open && (
+        <div
+          className={`absolute left-0 right-0 z-40 mt-1 rounded-[4px] border shadow-xl overflow-hidden ${
+            isDark ? 'bg-[#1C2026] border-[#3B424F]' : 'bg-white border-[#BFC5CE]'
+          }`}
+        >
+          <div className={`p-1.5 border-b ${ui.border}`}>
+            <div className="relative">
+              <Search size={12} className={`absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none ${ui.textMuted}`} />
+              <input
+                ref={inputRef}
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={searchPlaceholder}
+                className={`w-full pl-6 pr-2 py-1 text-[11.5px] rounded-[3px] border outline-none ${mono ? 'font-mono' : ''} ${ui.input}`}
+              />
+            </div>
+          </div>
+          <div className="max-h-52 overflow-y-auto py-0.5">
+            {filtered.length === 0 ? (
+              <div className={`px-2.5 py-2 text-[11.5px] text-center ${ui.textMuted}`}>
+                Tidak ada hasil yang cocok.
+              </div>
+            ) : (
+              filtered.map(opt => {
+                const active = opt.value === value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => {
+                      onChange(opt.value);
+                      setOpen(false);
+                    }}
+                    className={`w-full px-2.5 py-1.5 text-left text-[12px] flex items-center justify-between gap-2 transition ${mono ? 'font-mono' : ''} ${
+                      active
+                        ? (isDark ? 'bg-blue-500/20 text-blue-300 font-semibold' : 'bg-blue-50 text-blue-800 font-semibold')
+                        : ui.hover
+                    }`}
+                  >
+                    <span className="truncate" title={opt.label}>{opt.label}</span>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function ModalShell({ title, small, onClose, footer, children, ui }) {
   return (
@@ -88,6 +206,35 @@ export function DesignFormModal({ editDesign, preset, activeYear, flatNodes, nod
     if (form.designer && !list.includes(form.designer)) list.unshift(form.designer);
     return list;
   }, [masterData.designers, form.designer]);
+
+  const materialOptions = useMemo(() => {
+    const list = Array.isArray(masterData.materials) ? [...masterData.materials] : [];
+    if (form.material && !list.includes(form.material)) list.unshift(form.material);
+    return list;
+  }, [masterData.materials, form.material]);
+
+  const folderOptions = useMemo(
+    () => flatNodes.map(n => ({ value: n.id, label: n.id })),
+    [flatNodes]
+  );
+
+  const parentSelectOptions = useMemo(() => ([
+    { value: '', label: '— Desain Awal (Tanpa Induk) —' },
+    ...parentOptions.map(d => ({
+      value: d.id,
+      label: `${d.versionFolder}/ — ${d.fileName} (${d.designer})`
+    }))
+  ]), [parentOptions]);
+
+  const statusOptions = useMemo(
+    () => ['Draft', 'In Progress', 'Review', 'Revisi', 'Approved', 'Manufaktur'].map(s => ({ value: s, label: s })),
+    []
+  );
+
+  const variantSelectOptions = useMemo(
+    () => VARIANT_OPTIONS.map(v => ({ value: v, label: v })),
+    []
+  );
 
   const handlePickCadFile = (e) => {
     const f = e.target.files?.[0];
@@ -204,40 +351,66 @@ export function DesignFormModal({ editDesign, preset, activeYear, flatNodes, nod
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
             <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Folder Path *</label>
-            <select value={form.folderPath} onChange={(e) => setForm({ ...form, folderPath: e.target.value })} className={`w-full px-2.5 py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`}>
-              {flatNodes.map(n => <option key={n.id} value={n.id}>{n.id}</option>)}
-            </select>
+            <SearchableSelect
+              value={form.folderPath}
+              onChange={(val) => setForm({ ...form, folderPath: val })}
+              options={folderOptions}
+              searchPlaceholder="Ketik path folder / nama part..."
+              mono
+              ui={ui}
+              isDark={isDark}
+            />
           </div>
           <div>
             <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Induk / Tali Dari</label>
-            <select value={form.parentId || ''} onChange={(e) => setForm({ ...form, parentId: e.target.value })} className={`w-full px-2.5 py-1.5 text-[12px] rounded-[4px] border outline-none ${ui.input}`}>
-              <option value="">— Desain Awal (Tanpa Induk) —</option>
-              {parentOptions.map(d => <option key={d.id} value={d.id}>{d.versionFolder}/ — {d.fileName} ({d.designer})</option>)}
-            </select>
+            <SearchableSelect
+              value={form.parentId || ''}
+              onChange={(val) => setForm({ ...form, parentId: val })}
+              options={parentSelectOptions}
+              searchPlaceholder="Cari versi / nama file induk..."
+              ui={ui}
+              isDark={isDark}
+            />
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
             <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Varian Robot *</label>
-            <select value={form.variant} onChange={(e) => setForm({ ...form, variant: e.target.value })} className={`w-full px-2.5 py-1.5 font-mono text-[12px] rounded-[4px] border outline-none ${ui.input}`}>
-              {VARIANT_OPTIONS.map(v => <option key={v} value={v}>{v}</option>)}
-            </select>
+            <SearchableSelect
+              value={form.variant}
+              onChange={(val) => setForm({ ...form, variant: val })}
+              options={variantSelectOptions}
+              searchPlaceholder="Cari varian..."
+              mono
+              ui={ui}
+              isDark={isDark}
+            />
           </div>
           <div>
             <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Status *</label>
-            <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })} className={`w-full px-2.5 py-1.5 text-[12px] rounded-[4px] border outline-none ${ui.input}`}>
-              {['Draft', 'Review', 'Revisi', 'Approved', 'Manufaktur'].map(s => <option key={s} value={s}>{s}</option>)}
-            </select>
+            <SearchableSelect
+              value={form.status}
+              onChange={(val) => setForm({ ...form, status: val })}
+              options={statusOptions}
+              searchPlaceholder="Cari status..."
+              ui={ui}
+              isDark={isDark}
+            />
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
             <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Desainer *</label>
-            <select value={form.designer} onChange={(e) => setForm({ ...form, designer: e.target.value })} className={`w-full px-2.5 py-1.5 text-[12px] rounded-[4px] border outline-none ${ui.input}`}>
-              {designerOptions.map(d => <option key={d} value={d}>{d}</option>)}
-            </select>
+            <SearchableSelect
+              value={form.designer}
+              onChange={(val) => setForm({ ...form, designer: val })}
+              options={designerOptions.map(d => ({ value: d, label: d }))}
+              searchPlaceholder="Ketik nama desainer..."
+              ui={ui}
+              isDark={isDark}
+            />
           </div>
           <div>
             <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Tanggal *</label>
@@ -248,9 +421,14 @@ export function DesignFormModal({ editDesign, preset, activeYear, flatNodes, nod
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
             <label className={`block text-[11px] font-semibold mb-1 ${ui.textSec}`}>Material *</label>
-            <select value={form.material} onChange={(e) => setForm({ ...form, material: e.target.value })} className={`w-full px-2.5 py-1.5 text-[12px] rounded-[4px] border outline-none ${ui.input}`}>
-              {masterData.materials.map(m => <option key={m} value={m}>{m}</option>)}
-            </select>
+            <SearchableSelect
+              value={form.material}
+              onChange={(val) => setForm({ ...form, material: val })}
+              options={materialOptions.map(m => ({ value: m, label: m }))}
+              searchPlaceholder="Ketik nama material..."
+              ui={ui}
+              isDark={isDark}
+            />
           </div>
           <div className="flex flex-col justify-end gap-1.5 pb-1">
             <label className="inline-flex items-center gap-1.5 text-[12px] cursor-pointer">

@@ -5,7 +5,7 @@ import {
   BookOpen, Layers, LogOut, FileSpreadsheet, Loader2, RefreshCw, CloudOff
 } from 'lucide-react';
 import {
-  THEME_KEY, STORAGE_KEY, GH_KEY, PALETTE_KEY, LOCKED_REPO,
+  THEME_KEY, STORAGE_KEY, GH_KEY, PALETTE_KEY, NAV_STATE_KEY, LOCKED_REPO,
   ASM_PALETTES, VARIANT_OPTIONS, COTS_DESIGNER, DEFAULT_DESIGNER,
   buildTreeForYear, getSeedData
 } from './data/seed2026';
@@ -102,11 +102,27 @@ export default function App() {
   });
   const [showPalettePopover, setShowPalettePopover] = useState(false);
 
-  // Navigation & Filters
-  const [activeYear, setActiveYear] = useState(() => appData.years[0] || '2026');
-  const [activeMainTab, setActiveMainTab] = useState('dashboard');
-  const [activeSubTab, setActiveSubTab] = useState('tree');
-  const [variantFilter, setVariantFilter] = useState('ALL');
+  // Navigation & Filters (persisted across page refresh)
+  const [savedNav] = useState(() => {
+    try {
+      const raw = localStorage.getItem(NAV_STATE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [activeYear, setActiveYear] = useState(() =>
+    (savedNav.activeYear && appData.years.includes(savedNav.activeYear))
+      ? savedNav.activeYear
+      : (appData.years[0] || '2026')
+  );
+  const [activeMainTab, setActiveMainTab] = useState(() =>
+    (['tracker', 'dashboard', 'guide'].includes(savedNav.activeMainTab) ? savedNav.activeMainTab : 'dashboard')
+  );
+  const [activeSubTab, setActiveSubTab] = useState(() =>
+    (['tree', 'lineage', 'table'].includes(savedNav.activeSubTab) ? savedNav.activeSubTab : 'tree')
+  );
+  const [variantFilter, setVariantFilter] = useState(() => savedNav.variantFilter || 'ALL');
   const [quickSearch, setQuickSearch] = useState('');
   const [treeSource, setTreeSource] = useState('Template 2026');
 
@@ -117,15 +133,15 @@ export default function App() {
     '2026/COMPONENT/BODY': true,
     '2026/COMPONENT/HAND': true
   }));
-  const [selectedNodeId, setSelectedNodeId] = useState('2026/COMPONENT/BODY/BODY_ASSEMBLY.SLDASM');
-  const [selectedLineageFamily, setSelectedLineageFamily] = useState('LOWER_ARM');
+  const [selectedNodeId, setSelectedNodeId] = useState(() => savedNav.selectedNodeId || '2026/COMPONENT/BODY/BODY_ASSEMBLY.SLDASM');
+  const [selectedLineageFamily, setSelectedLineageFamily] = useState(() => savedNav.selectedLineageFamily || 'LOWER_ARM');
 
   // Table Filters
-  const [fltAssembly, setFltAssembly] = useState('ALL');
-  const [fltType, setFltType] = useState('ALL');
-  const [fltStatus, setFltStatus] = useState('ALL');
-  const [fltDesigner, setFltDesigner] = useState('ALL');
-  const [fltMissingGithub, setFltMissingGithub] = useState(false);
+  const [fltAssembly, setFltAssembly] = useState(() => savedNav.fltAssembly || 'ALL');
+  const [fltType, setFltType] = useState(() => savedNav.fltType || 'ALL');
+  const [fltStatus, setFltStatus] = useState(() => savedNav.fltStatus || 'ALL');
+  const [fltDesigner, setFltDesigner] = useState(() => savedNav.fltDesigner || 'ALL');
+  const [fltMissingGithub, setFltMissingGithub] = useState(() => Boolean(savedNav.fltMissingGithub));
 
   // Modals State
   const [designModal, setDesignModal] = useState({ open: false, editId: null, preset: {} });
@@ -165,6 +181,28 @@ export default function App() {
   useEffect(() => {
     try { localStorage.setItem(PALETTE_KEY, JSON.stringify(paletteState)); } catch { }
   }, [paletteState]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(NAV_STATE_KEY, JSON.stringify({
+        activeYear,
+        activeMainTab,
+        activeSubTab,
+        variantFilter,
+        selectedNodeId,
+        selectedLineageFamily,
+        fltAssembly,
+        fltType,
+        fltStatus,
+        fltDesigner,
+        fltMissingGithub
+      }));
+    } catch { }
+  }, [
+    activeYear, activeMainTab, activeSubTab, variantFilter,
+    selectedNodeId, selectedLineageFamily,
+    fltAssembly, fltType, fltStatus, fltDesigner, fltMissingGithub
+  ]);
 
   // Toast helper
   const pushToast = useCallback((msg, type = 'info', withUndo = false) => {
