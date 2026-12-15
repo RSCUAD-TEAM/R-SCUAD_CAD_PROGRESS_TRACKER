@@ -1250,15 +1250,19 @@ export default function App() {
       .sort((a, b) => b[1] - a[1])
       .map(([name, count]) => ({ name, count }));
 
-    const mKeys = ['2025-11', '2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11'];
-    const mLbls = ['Nov 25', 'Des 25', 'Jan 26', 'Feb 26', 'Mar 26', 'Apr 26', 'Mei 26', 'Jun 26', 'Jul 26', 'Agu 26', 'Sep 26', 'Okt 26', 'Nov 26'];
-    const trendData = mKeys.map((k, idx) => ({
-      month: mLbls[idx],
-      revisi: yearDesigns.filter(d => d.date && d.date.startsWith(k)).length
-    }));
+    const yr = activeYear || '2026';
+    const yrShort = String(yr).slice(-2);
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    const trendData = monthNames.map((label, idx) => {
+      const k = `${yr}-${String(idx + 1).padStart(2, '0')}`;
+      return {
+        month: `${label} ${yrShort}`,
+        revisi: yearDesigns.filter(d => d.date && d.date.startsWith(k)).length
+      };
+    });
 
     return { total, approved, mfg, compliance, asmData, designerData, trendData };
-  }, [yearDesigns, violations]);
+  }, [yearDesigns, violations, activeYear]);
 
   // Generator computed output
   const genOutput = useMemo(() => {
