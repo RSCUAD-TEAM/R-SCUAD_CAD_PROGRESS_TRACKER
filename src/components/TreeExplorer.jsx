@@ -9,7 +9,6 @@ import StatusBadge from './StatusBadge';
 
 const getVariantChipClass = (normVar, isDark) => {
   if (normVar === 'KEEPER') return isDark ? 'bg-amber-500/15 text-amber-400' : 'bg-amber-100 text-amber-800';
-  if (normVar === 'BALANCE') return isDark ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-100 text-emerald-800';
   if (normVar === 'URDF') return isDark ? 'bg-purple-500/15 text-purple-400' : 'bg-purple-100 text-purple-800';
   return isDark ? 'bg-blue-500/15 text-blue-400' : 'bg-blue-100 text-blue-800';
 };

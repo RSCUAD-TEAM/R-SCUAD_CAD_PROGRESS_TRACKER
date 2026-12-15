@@ -186,9 +186,8 @@ export function buildTreeFromGithubEntries(entries, year) {
   const inferVariant = (p) => {
     const upper = p.toUpperCase();
     if (upper.includes('/URDF') || upper.includes('_URDF')) return 'URDF';
-    if (upper.includes('/BALANCE') || upper.includes('_BALANCE')) return 'BALANCE';
     if (upper.includes('/KEEPER') || upper.includes('_KEEPER') || upper.includes('BOTIS')) return 'KEEPER';
-    if (upper.includes('/DEFAULT') || upper.endsWith('/ROBOT_ASSEMBLY.SLDASM')) return 'BASE-ROBOT';
+    if (upper.includes('/DEFAULT') || upper.includes('/BALANCE') || upper.includes('_BALANCE') || upper.endsWith('/ROBOT_ASSEMBLY.SLDASM')) return 'BASE-ROBOT';
     return 'ALL';
   };
 

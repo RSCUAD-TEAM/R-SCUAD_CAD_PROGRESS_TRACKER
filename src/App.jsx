@@ -124,7 +124,10 @@ export default function App() {
   const [activeSubTab, setActiveSubTab] = useState(() =>
     (['tree', 'lineage', 'table'].includes(savedNav.activeSubTab) ? savedNav.activeSubTab : 'tree')
   );
-  const [variantFilter, setVariantFilter] = useState(() => savedNav.variantFilter || 'ALL');
+  const [variantFilter, setVariantFilter] = useState(() => {
+    const v = savedNav.variantFilter || 'ALL';
+    return v === 'ALL' || VARIANT_OPTIONS.includes(v) ? v : 'ALL';
+  });
   const [quickSearch, setQuickSearch] = useState('');
   const [treeSource, setTreeSource] = useState('Template 2026');
 

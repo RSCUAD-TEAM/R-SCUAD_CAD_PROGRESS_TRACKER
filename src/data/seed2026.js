@@ -7,13 +7,12 @@ export const NAV_STATE_KEY = 'rscuad_plm_nav_v1';
 export const COTS_DESIGNER = 'Pabrikan / COTS';
 export const DEFAULT_DESIGNER = 'Tim Mekanik (Alumni)';
 
-export const VARIANT_OPTIONS = ['BASE-ROBOT', 'KEEPER', 'BALANCE', 'URDF'];
+export const VARIANT_OPTIONS = ['BASE-ROBOT', 'KEEPER', 'URDF'];
 
 export function normalizeVariant(v) {
   const upper = String(v || '').trim().toUpperCase();
-  if (!upper || upper === 'DEFAULT' || upper === 'BASE-ROBOT') return 'BASE-ROBOT';
+  if (!upper || upper === 'DEFAULT' || upper === 'BASE-ROBOT' || upper === 'BALANCE' || upper === 'BASE-ROBOT-BALANCE') return 'BASE-ROBOT';
   if (upper === 'KEEPER' || upper === 'BASE-ROBOT-KEEPER') return 'KEEPER';
-  if (upper === 'BALANCE' || upper === 'BASE-ROBOT-BALANCE') return 'BALANCE';
   if (upper === 'URDF') return 'URDF';
   if (upper === 'ALL') return 'ALL';
   return upper;
@@ -214,9 +213,9 @@ export function buildTreeForYear(year) {
             mk(`${Y}/COMPONENT/LEG/PART/HIP_YAW/V2`, 'V2/', 'FOLDER', 'LEG', 'ALL')
           ]),
           mk(`${Y}/COMPONENT/LEG/PART/LEG`, 'LEG/', 'FOLDER', 'LEG', 'ALL', [
-            mk(`${Y}/COMPONENT/LEG/PART/LEG/BALANCE`, 'BALANCE/', 'FOLDER', 'LEG', 'BALANCE', [
-              mk(`${Y}/COMPONENT/LEG/PART/LEG/BALANCE/V1`, 'V1/', 'FOLDER', 'LEG', 'BALANCE'),
-              mk(`${Y}/COMPONENT/LEG/PART/LEG/BALANCE/V2`, 'V2/', 'FOLDER', 'LEG', 'BALANCE')
+            mk(`${Y}/COMPONENT/LEG/PART/LEG/BALANCE`, 'BALANCE/', 'FOLDER', 'LEG', 'BASE-ROBOT', [
+              mk(`${Y}/COMPONENT/LEG/PART/LEG/BALANCE/V1`, 'V1/', 'FOLDER', 'LEG', 'BASE-ROBOT'),
+              mk(`${Y}/COMPONENT/LEG/PART/LEG/BALANCE/V2`, 'V2/', 'FOLDER', 'LEG', 'BASE-ROBOT')
             ]),
             mk(`${Y}/COMPONENT/LEG/PART/LEG/DEFAULT`, 'DEFAULT/', 'FOLDER', 'LEG', 'BASE-ROBOT')
           ]),

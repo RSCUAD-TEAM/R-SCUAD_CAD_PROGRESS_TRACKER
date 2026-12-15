@@ -1,4 +1,4 @@
-import { buildTreeForYear, COTS_DESIGNER, DEFAULT_DESIGNER } from '../data/seed2026';
+import { buildTreeForYear, COTS_DESIGNER, DEFAULT_DESIGNER, normalizeVariant } from '../data/seed2026';
 import { isCommercialWhitelist } from './namingValidator';
 
 const VALID_STATUSES = new Set([
@@ -64,7 +64,6 @@ function inferSubsystemFromPath(fullRepoPath) {
 function inferVariantFromPath(fullPath) {
   const upper = String(fullPath || '').toUpperCase();
   if (upper.includes('/URDF') || upper.includes('_URDF')) return 'URDF';
-  if (upper.includes('/BALANCE') || upper.includes('_BALANCE')) return 'BALANCE';
   if (upper.includes('/KEEPER') || upper.includes('_KEEPER') || upper.includes('BOTIS')) return 'KEEPER';
   return 'BASE-ROBOT';
 }
@@ -121,7 +120,7 @@ export function parseTrackerJson(parsed, { activeYear = '2026', fallbackData = n
       treesByYear,
       auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [],
       masterData: { ...baseMaster, designers: designerList },
-      designs: parsed.designs
+      designs: parsed.designs.map(d => ({ ...d, variant: normalizeVariant(d.variant) }))
     });
 
     return {

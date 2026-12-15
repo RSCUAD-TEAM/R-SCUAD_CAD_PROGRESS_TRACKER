@@ -32,7 +32,7 @@ Aplikasi ini adalah **Single-Page Application (SPA)** tanpa server backend terpi
 - **2. Alur Versi (Tali)**:
   - Visualisasi diagram kurva SVG rantai revisi (`V1 → V2 → V3` & cabang varian `KEEPER`) per keluarga part/assembly, menampilkan kotak *Masalah Sebelumnya* di atas *Solusi*, serta aksi tambah versi lanjutan, edit, dan hapus.
 - **3. Tabel Tracker**:
-  - Filter multi-kriteria: **Assembly** (`ROOT`, `BODY`, `HAND`, `HEAD`, `LEG`, `URDF`, `ARCHIVE`), **Tipe** (`.SLDASM`/`.SLDPRT`), **Status** (`Draft`, `In Progress`, `Review`, `Revisi`, `Approved`, `Manufaktur`), **Desainer**, dan **Varian** (`BASE-ROBOT`, `KEEPER`, `BALANCE`, `URDF`).
+  - Filter multi-kriteria: **Assembly** (`ROOT`, `BODY`, `HAND`, `HEAD`, `LEG`, `URDF`, `ARCHIVE`), **Tipe** (`.SLDASM`/`.SLDPRT`), **Status** (`Draft`, `In Progress`, `Review`, `Revisi`, `Approved`, `Manufaktur`), **Desainer**, dan **Varian** (`BASE-ROBOT`, `KEEPER`, `URDF`).
   - **Cek & Filter `Belum di GitHub`**: Mendeteksi item tracker yang `Folder Path + Nama File`-nya belum persis sama dengan file CAD fisik di repo `R-SCUAD-BASE-DESIGN`, menandainya dengan badge `BELUM DI GITHUB`, dan menyaringnya lewat tombol toggle **`Belum di GitHub (N)`**.
   - Kolom **Masalah Sebelumnya** ringkas (`line-clamp-3`), kolom **Aksi** *sticky* di kanan agar tidak terpotong di layar sempit, pencarian cepat, tombol unduh satuan, dan **Ekspor Excel (.xlsx)**.
 - **Form Tambah / Edit / Lanjutkan Desain (`DesignFormModal`)**:
