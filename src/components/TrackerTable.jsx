@@ -21,7 +21,7 @@ const isMissingFromGithub = (d, ghLivePaths) => {
   return !ghLivePaths.has(fullPath.toUpperCase());
 };
 
-export default function TrackerTableView({ yearDesigns, variantFilter, fltAssembly, fltType, fltStatus, fltDesigner, fltMissingGithub, ghLivePaths, quickSearch, isArchived, isDark, ui, onContinue, onEdit, onDelete, onJumpLineage, downloadingKey, onDownloadCad }) {
+export default function TrackerTableView({ yearDesigns, variantFilter, fltAssembly, fltType, fltStatus, fltDesigner, fltMissingGithub, fltReadyToPush, pendingPushIds, ghLivePaths, quickSearch, isArchived, isDark, ui, onContinue, onEdit, onDelete, onJumpLineage, downloadingKey, onDownloadCad }) {
   const byId = useMemo(() => {
     const m = {};
     yearDesigns.forEach(d => { m[d.id] = d; });
@@ -36,10 +36,11 @@ export default function TrackerTableView({ yearDesigns, variantFilter, fltAssemb
       if (fltStatus !== 'ALL' && d.status !== fltStatus) return false;
       if (fltDesigner !== 'ALL' && d.designer !== fltDesigner) return false;
       if (fltMissingGithub && ghLivePaths && !isMissingFromGithub(d, ghLivePaths)) return false;
+      if (fltReadyToPush && !(pendingPushIds?.has(d.id) && !isMissingFromGithub(d, ghLivePaths))) return false;
       if (quickSearch && !`${d.fileName} ${d.folderPath} ${d.family} ${d.designer} ${d.reason || ''} ${d.notes || ''}`.toLowerCase().includes(quickSearch)) return false;
       return true;
     }).sort((a, b) => new Date(b.date) - new Date(a.date));
-  }, [yearDesigns, variantFilter, fltAssembly, fltType, fltStatus, fltDesigner, fltMissingGithub, ghLivePaths, quickSearch]);
+  }, [yearDesigns, variantFilter, fltAssembly, fltType, fltStatus, fltDesigner, fltMissingGithub, fltReadyToPush, pendingPushIds, ghLivePaths, quickSearch]);
 
   if (!rows.length) {
     return <div className={`p-8 text-center ${ui.textMuted}`}>Tidak ada data desain yang cocok dengan filter saat ini.</div>;
@@ -71,7 +72,7 @@ export default function TrackerTableView({ yearDesigns, variantFilter, fltAssemb
                 <td className="px-2 py-2 max-w-[200px]">
                   <div className="font-mono font-semibold truncate" title={d.fileName}>{d.fileName}</div>
                   <div className={`font-mono text-[10px] truncate ${ui.textMuted}`} title={d.folderPath}>{d.folderPath}</div>
-                  {isMissingFromGithub(d, ghLivePaths) && (
+                  {isMissingFromGithub(d, ghLivePaths) ? (
                     <span
                       title="File CAD fisik belum ditemukan pada path ini di repo GitHub R-SCUAD-BASE-DESIGN"
                       className={`inline-block mt-0.5 px-1.5 py-0.5 rounded-[2px] font-mono text-[9.5px] font-semibold ${
@@ -80,7 +81,16 @@ export default function TrackerTableView({ yearDesigns, variantFilter, fltAssemb
                     >
                       BELUM DI GITHUB
                     </span>
-                  )}
+                  ) : pendingPushIds?.has(d.id) ? (
+                    <span
+                      title="Nama & struktur folder sudah sesuai repo GitHub — siap di-Push ke tracker_data.json"
+                      className={`inline-block mt-0.5 px-1.5 py-0.5 rounded-[2px] font-mono text-[9.5px] font-semibold ${
+                        isDark ? 'bg-green-500/15 text-green-400' : 'bg-green-100 text-green-800'
+                      }`}
+                    >
+                      SIAP PUSH
+                    </span>
+                  ) : null}
                 </td>
                 <td className="px-2 py-2 font-mono whitespace-nowrap">{d.versionFolder}/</td>
                 <td className={`px-2 py-2 font-mono whitespace-nowrap ${ui.textSec}`}>{p ? `${p.versionFolder}/ (${p.designer})` : '—'}</td>

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspens
 import {
   Plus, Search, Sun, Moon, Folder,
   Lock, Unlock, Undo2, GitBranch, Table as TableIcon, BarChart3,
-  BookOpen, Layers, LogOut, FileSpreadsheet, Loader2, RefreshCw, CloudOff
+  BookOpen, Layers, LogOut, FileSpreadsheet, Loader2, RefreshCw, CloudOff, CheckCircle2
 } from 'lucide-react';
 import {
   THEME_KEY, STORAGE_KEY, GH_KEY, PALETTE_KEY, NAV_STATE_KEY, LOCKED_REPO,
@@ -80,6 +80,7 @@ export default function App() {
   });
   const [ghSyncStatus, setGhSyncStatus] = useState('idle');
   const [hasUnpushedChanges, setHasUnpushedChanges] = useState(false);
+  const [pendingPushIds, setPendingPushIds] = useState(() => new Set());
   const [ghLivePaths, setGhLivePaths] = useState(null);
   const [syncingTree, setSyncingTree] = useState(false);
   const [downloadingKey, setDownloadingKey] = useState(null);
@@ -143,6 +144,7 @@ export default function App() {
   const [fltStatus, setFltStatus] = useState(() => savedNav.fltStatus || 'ALL');
   const [fltDesigner, setFltDesigner] = useState(() => savedNav.fltDesigner || 'ALL');
   const [fltMissingGithub, setFltMissingGithub] = useState(() => Boolean(savedNav.fltMissingGithub));
+  const [fltReadyToPush, setFltReadyToPush] = useState(false);
 
   // Modals State
   const [designModal, setDesignModal] = useState({ open: false, editId: null, preset: {} });
@@ -441,11 +443,13 @@ export default function App() {
 
     const recRepoPath = resolveDesignRepoPath(rec, null).targetPath.toUpperCase();
     const recKey = `${String(rec.year || activeYear)}|${recRepoPath}`;
-    const hasDuplicateTarget = (latestAppDataRef.current?.designs || []).some(x => {
+    const matchingDupes = (latestAppDataRef.current?.designs || []).filter(x => {
       if (x.id === rec.id) return false;
       const xKey = `${String(x.year || activeYear)}|${resolveDesignRepoPath(x, null).targetPath.toUpperCase()}`;
       return xKey === recKey;
     });
+    const hasDuplicateTarget = matchingDupes.length > 0;
+    const dupeIdsToClear = matchingDupes.map(x => x.id);
 
     setAppData(prev => {
       const dupes = prev.designs.filter(x => {
@@ -476,6 +480,12 @@ export default function App() {
       return next;
     });
     setHasUnpushedChanges(true);
+    setPendingPushIds(prev => {
+      const next = new Set(prev);
+      dupeIdsToClear.forEach(did => next.delete(did));
+      next.add(rec.id);
+      return next;
+    });
     setSelectedLineageFamily(rec.family);
     setSelectedNodeId(rec.folderPath);
     setDesignModal({ open: false, editId: null, preset: {} });
@@ -504,6 +514,12 @@ export default function App() {
             .map(x => (x.parentId === id ? { ...x, parentId: null } : x))
         }));
         setHasUnpushedChanges(true);
+        setPendingPushIds(prev => {
+          if (!prev.has(id)) return prev;
+          const next = new Set(prev);
+          next.delete(id);
+          return next;
+        });
         pushToast('Item desain dihapus.', 'info');
       }
     });
@@ -564,6 +580,11 @@ export default function App() {
 
     setAutoFixModal({ open: false, designId: null, newFileName: '', logAudit: true });
     setHasUnpushedChanges(true);
+    setPendingPushIds(prev => {
+      const next = new Set(prev);
+      next.add(d.id);
+      return next;
+    });
     pushToast(`${fix.oldFileName} diperbaiki menjadi ${finalName}.`, 'success', true);
   };
 
@@ -606,8 +627,14 @@ export default function App() {
       };
     });
 
+    const fixedIds = violations.map(({ d }) => d.id);
     setBatchFixModal({ open: false, logAudit: true });
     setHasUnpushedChanges(true);
+    setPendingPushIds(prev => {
+      const next = new Set(prev);
+      fixedIds.forEach(fid => next.add(fid));
+      return next;
+    });
     pushToast(`${violations.length} pelanggaran penamaan berhasil diperbaiki otomatis.`, 'success', true);
   };
 
@@ -761,6 +788,8 @@ export default function App() {
       setAppData(result.appData);
       setGhSyncStatus('synced');
       setHasUnpushedChanges(false);
+      setPendingPushIds(new Set());
+      setFltReadyToPush(false);
       if (result.sourceFormat === 'components') {
         addGhLog(`${silent ? 'Auto-Pull' : 'Pull'} sukses: ${result.count} komponen CAD dimuat & dikonversi dari format components.`, 'ok');
         pushToast(
@@ -828,6 +857,8 @@ export default function App() {
     setIsAuthenticated(false);
     setGhSyncStatus('idle');
     setHasUnpushedChanges(false);
+    setPendingPushIds(new Set());
+    setFltReadyToPush(false);
     setGithubModalOpen(false);
   };
 
@@ -864,6 +895,8 @@ export default function App() {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       setGhSyncStatus('synced');
       setHasUnpushedChanges(false);
+      setPendingPushIds(new Set());
+      setFltReadyToPush(false);
       addGhLog(`Push sukses ke ${cleanPath}.`, 'ok');
       pushToast('Data berhasil di-Push ke GitHub.', 'success');
     } catch (err) {
@@ -1068,15 +1101,20 @@ export default function App() {
         };
 
         const currentDesigns = latestAppDataRef.current?.designs || [];
-        const existingKeys = new Set(currentDesigns.map(canonicalKey));
+        const existingIdByKey = new Map();
+        currentDesigns.forEach(d => existingIdByKey.set(canonicalKey(d), d.id));
+        const csvAffectedIds = [];
         let updatedCount = 0;
         let addedCount = 0;
         imported.forEach(item => {
           const key = canonicalKey(item);
-          if (existingKeys.has(key)) updatedCount += 1;
-          else {
-            existingKeys.add(key);
+          if (existingIdByKey.has(key)) {
+            updatedCount += 1;
+            csvAffectedIds.push(existingIdByKey.get(key));
+          } else {
+            existingIdByKey.set(key, item.id);
             addedCount += 1;
+            csvAffectedIds.push(item.id);
           }
         });
 
@@ -1139,6 +1177,11 @@ export default function App() {
         });
         addGhLog(`Impor CSV: ${updatedCount} item diperbarui, ${addedCount} item baru (belum di-Push ke GitHub).`, 'info');
         setHasUnpushedChanges(true);
+        setPendingPushIds(prev => {
+          const next = new Set(prev);
+          csvAffectedIds.forEach(cid => next.add(cid));
+          return next;
+        });
         pushToast(
           `Impor CSV selesai (${updatedCount} diperbarui, ${addedCount} baru). Klik "3. Push ke GitHub" agar tersimpan permanen.`,
           'success'
@@ -1165,6 +1208,20 @@ export default function App() {
       return !ghLivePaths.has(fullPath.toUpperCase());
     }).length;
   }, [yearDesigns, ghLivePaths]);
+
+  const readyToPushCount = useMemo(() => {
+    if (pendingPushIds.size === 0) return 0;
+    return yearDesigns.filter(d => {
+      if (!pendingPushIds.has(d.id)) return false;
+      if (!ghLivePaths) return true;
+      const rawFolder = String(d.folderPath || '').replace(/^\/+|\/+$/g, '');
+      const fileName = String(d.fileName || '').trim();
+      const fullPath = /\.(SLDASM|SLDPRT)$/i.test(rawFolder)
+        ? rawFolder
+        : (rawFolder ? `${rawFolder}/${fileName}` : fileName);
+      return ghLivePaths.has(fullPath.toUpperCase());
+    }).length;
+  }, [yearDesigns, pendingPushIds, ghLivePaths]);
 
   const dashboardMetrics = useMemo(() => {
     const total = yearDesigns.length;
@@ -1422,15 +1479,34 @@ export default function App() {
             <span>
               <strong>Perubahan belum di-Push ke GitHub:</strong> Editan lokal akan tertimpa Auto-Pull jika halaman di-refresh sebelum Push.
             </span>
-            <button
-              type="button"
-              onClick={ghPushData}
-              disabled={ghSyncStatus === 'syncing'}
-              className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-[4px] border disabled:opacity-55 ${ui.btnPrimary}`}
-            >
-              {ghSyncStatus === 'syncing' ? <Loader2 size={12} className="animate-spin" /> : <Github size={12} />}
-              <span>{ghSyncStatus === 'syncing' ? 'Menyimpan ke GitHub...' : 'Push ke GitHub Sekarang'}</span>
-            </button>
+            <div className="flex items-center gap-2 shrink-0 flex-wrap">
+              {readyToPushCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveMainTab('tracker');
+                    setActiveSubTab('table');
+                    setFltReadyToPush(true);
+                    setFltMissingGithub(false);
+                  }}
+                  className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-[4px] border ${
+                    isDark ? 'bg-green-500/20 border-green-500 text-green-300 hover:bg-green-500/30' : 'bg-green-100 border-green-600 text-green-800 hover:bg-green-200'
+                  }`}
+                >
+                  <CheckCircle2 size={12} />
+                  <span>Lihat Siap Push ({readyToPushCount})</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={ghPushData}
+                disabled={ghSyncStatus === 'syncing'}
+                className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-[4px] border disabled:opacity-55 ${ui.btnPrimary}`}
+              >
+                {ghSyncStatus === 'syncing' ? <Loader2 size={12} className="animate-spin" /> : <Github size={12} />}
+                <span>{ghSyncStatus === 'syncing' ? 'Menyimpan ke GitHub...' : 'Push ke GitHub Sekarang'}</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -1644,7 +1720,11 @@ export default function App() {
                         if (!ghLivePaths && !syncingTree) {
                           ghScanRepo({ silent: false });
                         }
-                        setFltMissingGithub(prev => !prev);
+                        setFltMissingGithub(prev => {
+                          const next = !prev;
+                          if (next) setFltReadyToPush(false);
+                          return next;
+                        });
                       }}
                       className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold rounded-[4px] border transition ${
                         fltMissingGithub
@@ -1657,6 +1737,25 @@ export default function App() {
                       <span>
                         Belum di GitHub{ghLivePaths ? ` (${missingGithubCount})` : ''}
                       </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFltReadyToPush(prev => {
+                          const next = !prev;
+                          if (next) setFltMissingGithub(false);
+                          return next;
+                        });
+                      }}
+                      className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold rounded-[4px] border transition ${
+                        fltReadyToPush
+                          ? (isDark ? 'bg-green-500/20 border-green-500 text-green-300' : 'bg-green-100 border-green-600 text-green-800')
+                          : ui.btn
+                      }`}
+                      title="Filter item hasil editan yang sudah sesuai repo GitHub & siap di-Push ke tracker_data.json"
+                    >
+                      <CheckCircle2 size={13} />
+                      <span>Siap Push ({readyToPushCount})</span>
                     </button>
                     <button
                       onClick={handleExportExcel}
@@ -1678,6 +1777,8 @@ export default function App() {
                   fltStatus={fltStatus}
                   fltDesigner={fltDesigner}
                   fltMissingGithub={fltMissingGithub}
+                  fltReadyToPush={fltReadyToPush}
+                  pendingPushIds={pendingPushIds}
                   ghLivePaths={ghLivePaths}
                   quickSearch={quickSearch.trim().toLowerCase()}
                   isArchived={isReadOnly}
@@ -1730,6 +1831,7 @@ export default function App() {
                 setFltStatus('ALL');
                 setVariantFilter('ALL');
                 setFltMissingGithub(false);
+                setFltReadyToPush(false);
                 setQuickSearch('');
                 setActiveMainTab('tracker');
                 setActiveSubTab('table');
