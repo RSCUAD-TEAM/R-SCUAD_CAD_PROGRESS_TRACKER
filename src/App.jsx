@@ -1251,12 +1251,11 @@ export default function App() {
       .map(([name, count]) => ({ name, count }));
 
     const yr = activeYear || '2026';
-    const yrShort = String(yr).slice(-2);
-    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
     const trendData = monthNames.map((label, idx) => {
       const k = `${yr}-${String(idx + 1).padStart(2, '0')}`;
       return {
-        month: `${label} ${yrShort}`,
+        month: label,
         revisi: yearDesigns.filter(d => d.date && d.date.startsWith(k)).length
       };
     });

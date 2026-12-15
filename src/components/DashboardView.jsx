@@ -248,7 +248,7 @@ export default function DashboardView({
       {/* Chart Row 2: Monthly Trend */}
       <div className={`rounded-[4px] border mb-3.5 ${ui.surface} ${ui.border}`}>
         <div className={`px-3.5 py-2.5 border-b ${ui.subtle} ${ui.border}`}>
-          <span className="text-[12px] font-bold uppercase tracking-wider">Tren Revisi Bulanan (Jan – Des {activeYear})</span>
+          <span className="text-[12px] font-bold uppercase tracking-wider">Tren Revisi Bulanan (Januari – Desember {activeYear})</span>
         </div>
         <div className="h-[230px] p-3">
           <ResponsiveContainer width="100%" height="100%">
