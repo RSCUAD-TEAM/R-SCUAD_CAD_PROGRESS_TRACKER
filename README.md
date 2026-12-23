@@ -32,8 +32,9 @@ Aplikasi ini adalah **Single-Page Application (SPA)** tanpa server backend terpi
 - **2. Alur Versi (Tali)**:
   - Visualisasi diagram kurva SVG rantai revisi (`V1 → V2 → V3` & cabang varian `KEEPER`) per keluarga part/assembly, menampilkan kotak *Masalah Sebelumnya* di atas *Solusi*, serta aksi tambah versi lanjutan, edit, dan hapus.
 - **3. Tabel Tracker**:
-  - Filter multi-kriteria: **Assembly** (`ROOT`, `BODY`, `HAND`, `HEAD`, `LEG`, `URDF`, `ARCHIVE`), **Tipe** (`.SLDASM`/`.SLDPRT`), **Status** (`Draft`, `In Progress`, `Review`, `Revisi`, `Approved`, `Manufaktur`), **Desainer**, dan **Varian** (`BASE-ROBOT`, `KEEPER`, `URDF`).
+  - Filter multi-kriteria: **Assembly** (`ROOT`, `BODY`, `HAND`, `HEAD`, `LEG`, `URDF`, `ARCHIVE`), **Tipe** (`.SLDASM`/`.SLDPRT`), **Status** (`Draft`, `In Progress`, `Review`, `Revisi`, `Approved`, `Manufaktur`), **Desainer**, dan **Varian** (`BASE-ROBOT`, `KEEPER`, `URDF`; part di `LEG/BALANCE` dipetakan ke `BASE-ROBOT`).
   - **Cek & Filter `Belum di GitHub`**: Mendeteksi item tracker yang `Folder Path + Nama File`-nya belum persis sama dengan file CAD fisik di repo `R-SCUAD-BASE-DESIGN`, menandainya dengan badge `BELUM DI GITHUB`, dan menyaringnya lewat tombol toggle **`Belum di GitHub (N)`**.
+  - **Cek & Filter `Siap Push (Lolos Edit)`**: Menampilkan item yang telah diedit secara lokal dan kini `Folder Path + Nama File`-nya cocok persis dengan `R-SCUAD-BASE-DESIGN`, lengkap dengan badge `SIAP PUSH` dan tombol toggle **`Siap Push (N)`** sambil menunggu di-push ke GitHub.
   - Kolom **Masalah Sebelumnya** ringkas (`line-clamp-3`), kolom **Aksi** *sticky* di kanan agar tidak terpotong di layar sempit, pencarian cepat, tombol unduh satuan, dan **Ekspor Excel (.xlsx)**.
 - **Form Tambah / Edit / Lanjutkan Desain (`DesignFormModal`)**:
   - Semua dropdown (**Folder Path**, **Induk / Tali Dari**, **Varian Robot**, **Status**, **Desainer**, dan **Material**) dilengkapi pencarian ketik langsung (`SearchableSelect`).
@@ -46,7 +47,7 @@ Aplikasi ini adalah **Single-Page Application (SPA)** tanpa server backend terpi
 - **3 Grafik Interaktif (Recharts)**:
   - *Progress Desain per Assembly* (`BODY`, `HAND`, `HEAD`, `LEG`, `URDF`, `ARCHIVE`, `ROOT`) dengan pemilih palet warna & palet kustom.
   - *Kontribusi per Desainer* (otomatis mengecualikan komponen pabrikan `Pabrikan / COTS` agar hanya menghitung part custom tim). **Klik batang desainer** mana saja untuk membuka modal daftar CAD milik desainer tersebut beserta pencarian cepat dan tombol **`Buka di Tabel Tracker`**.
-  - *Tren Revisi Bulanan*.
+  - *Tren Revisi Bulanan (Januari – Desember `<tahun aktif>`)* dengan label nama bulan lengkap (Januari–Desember).
 - **Audit Kepatuhan Penamaan Global**:
   - Standar slot penamaan `[SISI_] [POSISI_] [KETINGGIAN_] NAMA [_DETAIL]` (`UPPER_SNAKE_CASE`, larangan spasi, larangan titik desimal `5.2 → 5_2`, larangan `_V1`/`_V2`, larangan suffix sementara `_OLD`/`_NEW`/`_BACKUP`/`_COPY`).
   - Dukungan varian assembly resmi `.SLDASM`: `<NAMA>_ASSEMBLY.SLDASM` beserta suffix `_KEEPER`, `_BALANCE`, `_URDF` (`ROBOT_ASSEMBLY_URDF.SLDASM`, `BODY_KEEPER_ASSEMBLY.SLDASM`, `LEG_BALANCE_ASSEMBLY.SLDASM`).
@@ -69,6 +70,7 @@ Menghasilkan file `R-SCUAD_CAD_Tracker_<tahun>_<YYYY-MM-DD>.xlsx` siap cetak (*L
 - **Adapter JSON Dua Arah (`trackerJsonAdapter.js`)**: `parseTrackerJson` mendukung pembacaan format PLM (`designs`) maupun format flat `R-SCUAD-BASE-DESIGN` (`year`, `updated_at`, `summary`, `components`), sementara `serializeTrackerJson` menulis format ganda saat **3. Push ke GitHub** agar tetap kompatibel untuk web maupun pembacaan skrip.
 - **Auto-Sync Tree & CAD (`syncDesignsWithGithubTree`)**: Saat login atau klik **Sync Folder**, file `.SLDPRT`/`.SLDASM` baru di GitHub otomatis masuk tracker (part non-komersial default `Tim Mekanik (Alumni)` / `In Progress`; part COTS default `Pabrikan / COTS` / `Approved`), flag `.STEP`/`.DXF` terdeteksi otomatis, file lock `~$` diabaikan, dan hanya item ber-path persis sama (`Folder Path + Nama File`) yang digabung — item berbeda path/nama tetap dipertahankan di filter `Belum di GitHub`.
 - **Impor CSV Normalisasi & Mode Ketat (`csvHelper.js`)**: Menghapus BOM otomatis, menormalisasi `Assembly`, `Status`, `Varian`, dan format tanggal Excel (`DD/MM/YYYY` → `YYYY-MM-DD`), serta memperbarui item yang path & nama filenya cocok persis dengan repo.
+- **Pengingat Perubahan Belum di-Push**: Menampilkan badge **`Belum di-Push`** yang berkedip di header, banner peringatan kuning di bagian atas dengan tombol satu klik **`Push ke GitHub Sekarang`**, serta konfirmasi browser (`beforeunload`) sebelum me-refresh atau menutup tab agar perubahan lokal tidak hilang tertimpa Auto-Pull.
 - **Upload File Fisik Langsung (Maks. 50 MB / file)** & **Unduh CAD / Repo `.ZIP`** dengan deteksi pointer **Git LFS**.
 - **Manajemen Tahun**: Kloning struktur tahun baru (`+ Tahun Baru`) dan kunci tahun lama dengan **Mode Arsip (Read-Only)**.
 
@@ -100,7 +102,7 @@ Menghasilkan file `R-SCUAD_CAD_Tracker_<tahun>_<YYYY-MM-DD>.xlsx` siap cetak (*L
 │   │   ├── Modals.jsx                      # SearchableSelect, Form desain (+upload CAD), GitHub Sync, Auto-Fix
 │   │   ├── PrivateRepoLoginGate.jsx        # Gerbang login PAT repo private
 │   │   ├── StatusBadge.jsx                 # Badge status (Draft, In Progress, Review, Revisi, Approved, Manufaktur)
-│   │   ├── TrackerTable.jsx                # Tabel tracker, filter Belum di GitHub, varian/status & kolom Aksi sticky
+│   │   ├── TrackerTable.jsx                # Tabel tracker, filter Belum di GitHub & Siap Push, varian/status & kolom Aksi sticky
 │   │   └── TreeExplorer.jsx                # Tree folder & Inspector Properti CAD
 │   ├── data/seed2026.js                    # LOCKED_REPO, NAV_STATE_KEY, VARIANT_OPTIONS, COTS/DEFAULT_DESIGNER & tree 2026
 │   ├── utils/
@@ -151,7 +153,7 @@ Perintah lainnya:
 
 ### 3. Alur Kerja Desain & Sinkronisasi
 - **Push File CAD via Terminal / GitHub Desktop**: Disarankan untuk file besar (`> 50 MB`), `.SLDASM`, rename/pindah folder banyak file sekaligus, atau update `URDF/`. Setelah push ke `R-SCUAD-BASE-DESIGN`, buka/refresh Web Tracker agar daftar file otomatis tersinkron, lalu perbarui **Status** & **Desainer** di tabel dan klik **GitHub Sync → `3. Push ke GitHub`**.
-- **Tambah / Edit / Impor Massal CSV via Web**: Gunakan **`+ Desain Baru`**, **Edit**, atau **Panduan → Impor CSV**, cek item dengan filter **`Belum di GitHub`** bila ada path/nama yang belum cocok dengan repo, lalu klik **GitHub Sync → `3. Push ke GitHub`** sebelum me-refresh agar perubahan tersimpan permanen di `2026/tracker_data.json`.
+- **Tambah / Edit / Impor Massal CSV via Web**: Gunakan **`+ Desain Baru`**, **Edit**, atau **Panduan → Impor CSV**, cek item dengan filter **`Belum di GitHub`** atau **`Siap Push`** bila ada path/nama yang baru disesuaikan dengan repo, lalu klik tombol **`Push ke GitHub Sekarang`** di banner atas (atau **GitHub Sync → `3. Push ke GitHub`**) sebelum me-refresh agar perubahan tersimpan permanen di `2026/tracker_data.json`.
 
 ---
 *Catatan: Jangan me-push file SolidWorks langsung ke repository UI ini. Simpan seluruh file `.SLDPRT`, `.SLDASM`, `.STEP`, `.DXF`, dan `tracker_data.json` hanya di repository private `RSCUAD-TEAM/R-SCUAD-BASE-DESIGN`.*
